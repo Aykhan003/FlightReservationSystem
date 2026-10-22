@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="FlightReservationSystem.Business/FlightReservationSystem.Business.csproj" />
+  <Project Path="FlightReservationSystem.DataAccess/FlightReservationSystem.DataAccess.csproj" />
+  <Project Path="FlightReservationSystem.Entity/FlightReservationSystem.Entity.csproj" />
+  <Project Path="FlightReservationSystem.Presentation/FlightReservationSystem.Presentation.csproj" />
+</Solution>
