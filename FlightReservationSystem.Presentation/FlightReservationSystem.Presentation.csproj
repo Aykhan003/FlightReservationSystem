@@ -7,4 +7,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\FlightReservationSystem.Business\FlightReservationSystem.Business.csproj" />
+  </ItemGroup>
+
 </Project>

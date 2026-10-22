@@ -1,4 +1,4 @@
-﻿using FlightReservationSystem.Entity;
+﻿using FlightReservationSystem.Entity.Models;
 
 namespace FlightReservationSystem.Business.Dtos.FlightDtos;
 

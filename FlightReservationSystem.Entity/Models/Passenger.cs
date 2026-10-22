@@ -1,6 +1,6 @@
 ﻿using FlightReservationSystem.Entity.Common;
 
-namespace FlightReservationSystem.Entity;
+namespace FlightReservationSystem.Entity.Models;
 
 public class Passenger : AuditEntity
 {
@@ -9,4 +9,6 @@ public class Passenger : AuditEntity
     public string Email { get; set; } = null!;
     public string PhoneNumber { get; set; } = null!;
     public DateTime DateOfBirth { get; set; }
+
+    public List<Reservation> Reservations { get; set; } = new List<Reservation>();
 }

@@ -1,7 +1,7 @@
 ﻿using FlightReservationSystem.Entity.Common;
 using FlightReservationSystem.Entity.Enums;
 
-namespace FlightReservationSystem.Entity;
+namespace FlightReservationSystem.Entity.Models;
 
 public class Aircraft : AuditEntity
 {
@@ -11,4 +11,6 @@ public class Aircraft : AuditEntity
     public int BusinessClassSeats { get; set; }
     public int EconomyClassSeats { get; set; }
     public AircraftStatus Status { get; set; }
+
+    public List<Flight> Flights { get; set; } = new List<Flight>();
 }
