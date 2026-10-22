@@ -10,7 +10,6 @@
     <Folder Include="Dtos\FlightPriceRuleDtos\" />
     <Folder Include="Dtos\TicketDtos\" />
     <Folder Include="Dtos\ReservationDtos\" />
-    <Folder Include="Dtos\PassengerDtos\" />
   </ItemGroup>
 
   <ItemGroup>
