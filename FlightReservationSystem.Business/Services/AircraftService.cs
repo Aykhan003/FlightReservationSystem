@@ -50,7 +50,9 @@ public class AircraftService
         {
             throw new ArgumentException("Invalid aircraft status.");
         }
-        return await _genericRepository.AddAsync(aircraft);
+        await _genericRepository.AddAsync(aircraft);
+        await _genericRepository.SaveChangesAsync();
+        return aircraft;
     }
     public async Task<Aircraft> UpdateAircraftAsync(Aircraft aircraft)
     {

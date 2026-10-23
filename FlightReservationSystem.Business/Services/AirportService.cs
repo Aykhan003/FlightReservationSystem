@@ -45,7 +45,9 @@ public class AirportService
         {
             throw new InvalidOperationException($"Airport with code {airport.Code} already exists.");
         }
-        return await _genericRepository.AddAsync(airport);
+        await _genericRepository.AddAsync(airport);
+        await _genericRepository.SaveChangesAsync();
+        return airport;
     }
 
     public async Task<Airport> UpdateAirportAsync(Airport airport)
@@ -72,6 +74,7 @@ public class AirportService
         existingAirport.City = airport.City;
         existingAirport.Country = airport.Country;
         await _genericRepository.UpdateAsync(existingAirport);
+        await _genericRepository.SaveChangesAsync();
         return existingAirport;
     }
 
@@ -83,6 +86,7 @@ public class AirportService
             throw new KeyNotFoundException($"Airport with ID {id} not found.");
         }
         await _genericRepository.DeleteAsync(existingAirport);
+        await _genericRepository.SaveChangesAsync();
     }
 
     public async Task<bool> AirportExistsAsync(int id)

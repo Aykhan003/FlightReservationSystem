@@ -129,6 +129,7 @@ public class FlightService
             throw new InvalidOperationException($"The aircraft with ID {flight.AircraftId} is already scheduled for another flight during the specified time.");
         }
         await _flightRepository.AddAsync(flight);
+        await _flightRepository.SaveChangesAsync();
         return flight;
     }
     public async Task<Flight> UpdateFlightAsync(Flight flight)
@@ -165,6 +166,7 @@ public class FlightService
         existingFlight.ArrivalTime = flight.ArrivalTime;
         existingFlight.Status = flight.Status;
         await _flightRepository.UpdateAsync(existingFlight);
+        await _flightRepository.SaveChangesAsync();
         return existingFlight;
     }
     public async Task DeleteFlightAsync(int id)
@@ -175,6 +177,7 @@ public class FlightService
             throw new KeyNotFoundException($"Flight with ID {id} not found.");
         }
         await _flightRepository.DeleteAsync(existingFlight);
+        await _flightRepository.SaveChangesAsync();
     }
 
     public async Task<Flight> CancelFlightAsync(int id)
@@ -198,6 +201,7 @@ public class FlightService
         }
         existingFlight.Status = FlightStatus.Cancelled;
         await _flightRepository.UpdateAsync(existingFlight);
+        await _flightRepository.SaveChangesAsync();
         return existingFlight;
     }
     public async Task<Flight> GetFlightByFlightNumberAsync(string flightNumber)
