@@ -1,9 +1,10 @@
 ﻿using FlightReservationSystem.DataAccess.Interfaces;
 using FlightReservationSystem.Entity.Models;
 using FlightReservationSystem.Entity.Enums;
+using FlightReservationSystem.Business.Interfaces;
 namespace FlightReservationSystem.Business.Services;
 
-public class FlightPriceRuleService
+public class FlightPriceRuleService : IFlightPriceRuleService
 {
     private readonly IGenericRepository<FlightPriceRule> _flightPriceRuleRepository;
     private readonly IGenericRepository<Flight> _flightRepository;

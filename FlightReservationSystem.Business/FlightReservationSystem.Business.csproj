@@ -11,4 +11,8 @@
     <ProjectReference Include="..\FlightReservationSystem.Entity\FlightReservationSystem.Entity.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="AutoMapper" Version="16.2.0" />
+  </ItemGroup>
+
 </Project>

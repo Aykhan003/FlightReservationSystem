@@ -1,17 +1,20 @@
-﻿using FlightReservationSystem.DataAccess.Interfaces;
+﻿using FlightReservationSystem.Business.Interfaces;
+using FlightReservationSystem.DataAccess.Interfaces;
 using FlightReservationSystem.Entity.Enums;
 using FlightReservationSystem.Entity.Models;
 
 namespace FlightReservationSystem.Business.Services;
 
-public class ReservationService
+public class ReservationService : IReservationService
 {
     private readonly IGenericRepository<Reservation> _genericRepository;
     private readonly IGenericRepository<Flight> _flightRepository;
     private readonly IGenericRepository<Passenger> _passengerRepository;
-    public ReservationService(IGenericRepository<Reservation> genericRepository)
+    public ReservationService(IGenericRepository<Reservation> genericRepository, IGenericRepository<Flight> flightRepository, IGenericRepository<Passenger> passengerRepository)
     {
         _genericRepository = genericRepository;
+        _flightRepository = flightRepository;
+        _passengerRepository = passengerRepository;
     }
     public async Task<List<Reservation>> GetAllReservationsAsync()
     {

@@ -1,11 +1,12 @@
 ﻿using FlightReservationSystem.Business.Dtos.FlightDtos;
+using FlightReservationSystem.Business.Interfaces;
 using FlightReservationSystem.DataAccess.Interfaces;
 using FlightReservationSystem.Entity.Enums;
 using FlightReservationSystem.Entity.Models;
 
 namespace FlightReservationSystem.Business.Services;
 
-public class AircraftService
+public class AircraftService : IAircraftService
 {
     private readonly IGenericRepository<Aircraft> _genericRepository;
     private readonly IGenericRepository<Flight> _flightRepository;
@@ -20,6 +21,10 @@ public class AircraftService
     }
     public async Task<Aircraft?> GetAircraftByIdAsync(int id)
     {
+        if (id <= 0)
+        {
+            throw new ArgumentException("Invalid aircraft ID.");
+        }
         var existingAircraft = await _genericRepository.GetByIdAsync(id);
         if (existingAircraft == null)
         {

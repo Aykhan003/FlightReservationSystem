@@ -1,11 +1,12 @@
-﻿using FlightReservationSystem.DataAccess.Interfaces;
+﻿using FlightReservationSystem.Business.Interfaces;
+using FlightReservationSystem.DataAccess.Interfaces;
 using FlightReservationSystem.Entity;
 using FlightReservationSystem.Entity.Enums;
 using FlightReservationSystem.Entity.Models;
 
 namespace FlightReservationSystem.Business.Services;
 
-public class TicketService
+public class TicketService : ITicketService
 {
     private readonly IGenericRepository<Ticket> _genericRepository;
     private readonly IGenericRepository<Reservation> _reservationRepository;
@@ -67,7 +68,7 @@ public class TicketService
         {
             throw new InvalidOperationException("Cannot book ticket for a flight that has already departed.");
         }
-        if (await _genericRepository.AnyAsync(t =>t.Reservation.FlightId == reservation.FlightId &&t.SeatNumber == ticket.SeatNumber &&t.Status != TicketStatus.Cancelled))
+        if (await _genericRepository.AnyAsync(t => t.Reservation.FlightId == reservation.FlightId && t.SeatNumber == ticket.SeatNumber && t.Status != TicketStatus.Cancelled))
         {
             throw new InvalidOperationException($"Seat {ticket.SeatNumber} is already booked for this flight.");
         }
@@ -143,7 +144,7 @@ public class TicketService
         return tickets;
     }
 
-    public async Task<bool> ValidateSeatAvailabilityAsync(int reservationId,string seatNumber)
+    public async Task<bool> ValidateSeatAvailabilityAsync(int reservationId, string seatNumber)
     {
         if (reservationId <= 0)
         {

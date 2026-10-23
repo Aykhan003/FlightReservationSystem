@@ -1,9 +1,10 @@
-﻿using FlightReservationSystem.DataAccess.Interfaces;
+﻿using FlightReservationSystem.Business.Interfaces;
+using FlightReservationSystem.DataAccess.Interfaces;
 using FlightReservationSystem.Entity.Models;
 
 namespace FlightReservationSystem.Business.Services;
 
-public class AirportService
+public class AirportService : IAirportService
 {
     private readonly IGenericRepository<Airport> _genericRepository;
     public AirportService(IGenericRepository<Airport> genericRepository)
