@@ -10,7 +10,7 @@ public class AirportConfiguration : IEntityTypeConfiguration<Airport>
     {
         builder.HasKey(a => a.Id);
         builder.Property(a => a.Name).IsRequired();
-        builder.Property(a => a.Code).IsRequired();
+        builder.Property(a => a.Code).HasMaxLength(5).IsRequired();
         builder.HasIndex(a => a.Code).IsUnique();
         builder.Property(a => a.City).HasMaxLength(200).IsRequired();
         builder.Property(a => a.Country).HasMaxLength(200).IsRequired();

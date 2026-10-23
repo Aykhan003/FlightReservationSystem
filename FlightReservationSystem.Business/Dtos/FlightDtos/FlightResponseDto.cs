@@ -8,8 +8,8 @@ public class FlightResponseDto
     public string FlightNumber { get; set; } = null!;
     public string AircraftModel { get; set; } = null!;
     public int AircraftId { get; set; }
-    public Airport DepartureAirport { get; set; }
-    public Airport ArrivalAirport { get; set; }
+    public string? DepartureAirport { get; set; }
+    public string? ArrivalAirport { get; set; }
     public DateTime DepartureTime { get; set; }
     public DateTime ArrivalTime { get; set; }
 }

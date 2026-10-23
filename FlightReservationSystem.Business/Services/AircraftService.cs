@@ -1,4 +1,5 @@
-﻿using FlightReservationSystem.DataAccess.Interfaces;
+﻿using FlightReservationSystem.Business.Dtos.FlightDtos;
+using FlightReservationSystem.DataAccess.Interfaces;
 using FlightReservationSystem.Entity.Enums;
 using FlightReservationSystem.Entity.Models;
 
@@ -7,9 +8,11 @@ namespace FlightReservationSystem.Business.Services;
 public class AircraftService
 {
     private readonly IGenericRepository<Aircraft> _genericRepository;
-    public AircraftService(IGenericRepository<Aircraft> genericRepository)
+    private readonly IGenericRepository<Flight> _flightRepository;
+    public AircraftService(IGenericRepository<Aircraft> genericRepository, IGenericRepository<Flight> flightRepository)
     {
         _genericRepository = genericRepository;
+        _flightRepository = flightRepository;
     }
     public async Task<List<Aircraft>> GetAllAircraftsAsync()
     {
@@ -77,7 +80,7 @@ public class AircraftService
         {
             throw new InvalidOperationException("Another aircraft with the same registration number already exists.");
         }
-        var updatedAircraft = new Aircraft
+        var updatedAircraft = new Aircraft //automapper istifade etmeliyem
         {
             Id = existingAircraft.Id,
             Model = aircraft.Model,
@@ -92,5 +95,65 @@ public class AircraftService
         await _genericRepository.UpdateAsync(updatedAircraft);
         await _genericRepository.SaveChangesAsync();
         return updatedAircraft;
+    }
+    public async Task DeleteAircraftAsync(int id)
+    {
+        var existingAircraft = await _genericRepository.GetByIdAsync(id);
+        if (existingAircraft == null)
+        {
+            throw new KeyNotFoundException($"Aircraft with ID {id} not found.");
+        }
+        await _genericRepository.DeleteAsync(existingAircraft);
+        await _genericRepository.SaveChangesAsync();
+    }
+    public async Task<List<Aircraft>> GetAircraftsByStatusAsync(AircraftStatus status)
+    {
+        if (!Enum.IsDefined(typeof(AircraftStatus), status))
+        {
+            throw new ArgumentException("Invalid aircraft status.");
+        }
+        return await _genericRepository.GetAllFilteredAsync(a => a.Status == status);
+    }
+    public async Task<bool> AircraftExistsAsync(int id)
+    {
+        return await _genericRepository.ExistsAsync(id);
+    }
+    public async Task<int> GetAircraftCountAsync(AircraftStatus? status = null)
+    {
+        if (status.HasValue && !Enum.IsDefined(typeof(AircraftStatus), status.Value))
+        {
+            throw new ArgumentException("Invalid aircraft status.");
+        }
+
+        if (status.HasValue)
+        {
+            return await _genericRepository.CountAsync(a => a.Status == status.Value);
+        }
+        return await _genericRepository.CountAsync();
+    }
+
+    public async Task<List<FlightResponseDto>> GetAircraftFlights(
+        int aircraftId)
+    {
+        var aircraft = await _genericRepository.GetByIdAsync(aircraftId);
+        {
+            if (aircraft == null)
+                throw new KeyNotFoundException(
+                    $"Aircraft with ID {aircraftId} not found.");
+        }
+        var flights = await _flightRepository.GetAllFilteredAsync(
+            f => f.AircraftId == aircraftId,
+            includeProperties: "Aircraft,DepartureAirport,ArrivalAirport");
+
+        return flights.Select(f => new FlightResponseDto
+        {
+            Id = f.Id,
+            FlightNumber = f.FlightNumber,
+            AircraftModel = f.Aircraft.Model,
+            DepartureAirport = f.DepartureAirport.Name,
+            ArrivalAirport = f.ArrivalAirport.Name,
+            DepartureTime = f.DepartureTime,
+            ArrivalTime = f.ArrivalTime
+        }).ToList();
     }
 }
