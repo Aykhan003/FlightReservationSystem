@@ -1,4 +1,5 @@
-﻿using FlightReservationSystem.Business.Interfaces;
+﻿using FlightReservationSystem.Business.Dtos.AirportDtos;
+using FlightReservationSystem.Business.Interfaces;
 using FlightReservationSystem.DataAccess.Interfaces;
 using FlightReservationSystem.Entity.Models;
 
@@ -12,71 +13,105 @@ public class AirportService : IAirportService
         _genericRepository = genericRepository;
     }
 
-    public async Task<List<Airport>> GetAllAirportsAsync()
+    public async Task<List<AirportResponseDto>> GetAllAirportsAsync()
     {
-        return await _genericRepository.GetAllAsync();
+        var airports = await _genericRepository.GetAllAsync();
+        return airports.Select(a => new AirportResponseDto
+        {
+            Id = a.Id,
+            Name = a.Name,
+            Code = a.Code,
+            City = a.City,
+            Country = a.Country
+        }).ToList();
     }
 
-    public async Task<Airport?> GetAirportByIdAsync(int id)
+    public async Task<AirportResponseDto> GetAirportByIdAsync(int id)
     {
         var existingAirport = await _genericRepository.GetByIdAsync(id);
         if (existingAirport == null)
         {
             throw new KeyNotFoundException($"Airport with ID {id} not found.");
         }
-        return existingAirport;
+        return new AirportResponseDto
+        {
+            Id = existingAirport.Id,
+            Name = existingAirport.Name,
+            Code = existingAirport.Code,
+            City = existingAirport.City,
+            Country = existingAirport.Country
+        };
     }
 
-    public async Task<Airport> CreateAirportAsync(Airport airport)
+    public async Task<AirportResponseDto> CreateAirportAsync(CreateAirportDto createAirportDto)
     {
-        var existingAirport = await _genericRepository.GetByIdAsync(airport.Id);
-        if (existingAirport != null)
+        if (createAirportDto == null)
         {
-            throw new InvalidOperationException("Airport with the same ID already exists.");
+            throw new ArgumentNullException(nameof(createAirportDto), "Airport data cannot be null.");
         }
-        if (string.IsNullOrWhiteSpace(airport.Name) || string.IsNullOrWhiteSpace(airport.Code) || string.IsNullOrWhiteSpace(airport.City) || string.IsNullOrWhiteSpace(airport.Country))
+        if (string.IsNullOrWhiteSpace(createAirportDto.Name) || string.IsNullOrWhiteSpace(createAirportDto.Code) || string.IsNullOrWhiteSpace(createAirportDto.City) || string.IsNullOrWhiteSpace(createAirportDto.Country))
         {
             throw new ArgumentException("Airport name, code, city, and country cannot be empty.");
         }
-        if (airport.Code.Length != 5)
+        if (createAirportDto.Code.Length != 5)
         {
             throw new ArgumentException("Airport code must be exactly 5 characters long.");
         }
-        if (await _genericRepository.AnyAsync(a => a.Code == airport.Code))
+        if (await _genericRepository.AnyAsync(a => a.Code == createAirportDto.Code))
         {
-            throw new InvalidOperationException($"Airport with code {airport.Code} already exists.");
+            throw new InvalidOperationException($"Airport with code {createAirportDto.Code} already exists.");
         }
+        var airport = new Airport
+        {
+            Name = createAirportDto.Name,
+            Code = createAirportDto.Code,
+            City = createAirportDto.City,
+            Country = createAirportDto.Country
+        };
         await _genericRepository.AddAsync(airport);
         await _genericRepository.SaveChangesAsync();
-        return airport;
+        return new AirportResponseDto
+        {
+            Id = airport.Id,
+            Name = airport.Name,
+            Code = airport.Code,
+            City = airport.City,
+            Country = airport.Country
+        };
     }
 
-    public async Task<Airport> UpdateAirportAsync(Airport airport)
+    public async Task<AirportResponseDto> UpdateAirportAsync(int id, UpdateAirportDto updateAirportDto)
     {
-        var existingAirport = await _genericRepository.GetByIdAsync(airport.Id);
+        if (updateAirportDto == null)
+        {
+            throw new ArgumentNullException(nameof(updateAirportDto), "Airport data cannot be null.");
+        }
+        if (id <= 0)
+        {
+            throw new ArgumentException("Invalid airport ID.");
+        }
+        var existingAirport = await _genericRepository.GetByIdAsync(id);
         if (existingAirport == null)
         {
-            throw new KeyNotFoundException($"Airport with ID {airport.Id} not found.");
+            throw new KeyNotFoundException($"Airport with ID {id} not found.");
         }
-        if (string.IsNullOrWhiteSpace(airport.Name) || string.IsNullOrWhiteSpace(airport.Code) || string.IsNullOrWhiteSpace(airport.City) || string.IsNullOrWhiteSpace(airport.Country))
+        if (string.IsNullOrWhiteSpace(updateAirportDto.Name) || string.IsNullOrWhiteSpace(updateAirportDto.City) || string.IsNullOrWhiteSpace(updateAirportDto.Country))
         {
-            throw new ArgumentException("Airport name, code, city, and country cannot be empty.");
+            throw new ArgumentException("Airport name, city, and country cannot be empty.");
         }
-        if (airport.Code.Length != 5)
-        {
-            throw new ArgumentException("Airport code must be exactly 5 characters long.");
-        }
-        if (await _genericRepository.AnyAsync(a => a.Code == airport.Code && a.Id != airport.Id))
-        {
-            throw new InvalidOperationException($"Another airport with code {airport.Code} already exists.");
-        }
-        existingAirport.Name = airport.Name; //automapper
-        existingAirport.Code = airport.Code;
-        existingAirport.City = airport.City;
-        existingAirport.Country = airport.Country;
+        existingAirport.Name = updateAirportDto.Name; //automapper
+        existingAirport.City = updateAirportDto.City;
+        existingAirport.Country = updateAirportDto.Country;
         await _genericRepository.UpdateAsync(existingAirport);
         await _genericRepository.SaveChangesAsync();
-        return existingAirport;
+        return new AirportResponseDto
+        {
+            Id = existingAirport.Id,
+            Name = existingAirport.Name,
+            Code = existingAirport.Code,
+            City = existingAirport.City,
+            Country = existingAirport.Country
+        };
     }
 
     public async Task DeleteAirportAsync(int id)
@@ -95,22 +130,62 @@ public class AirportService : IAirportService
         return await _genericRepository.ExistsAsync(id);
     }
 
-    public async Task<List<Airport>> GetAirportsByCountryAsync(string country)
+    public async Task<List<AirportResponseDto>> GetAirportsByCountryAsync(string country)
     {
-        return await _genericRepository.GetAllFilteredAsync(a => a.Country == country);
+        if (string.IsNullOrWhiteSpace(country))
+        {
+            throw new ArgumentException("Country cannot be empty.");
+        }
+        var airports = await _genericRepository.GetAllFilteredAsync(a => a.Country == country);
+        return airports.Select(a => new AirportResponseDto
+        {
+            Id = a.Id,
+            Name = a.Name,
+            Code = a.Code,
+            City = a.City,
+            Country = a.Country
+        }).ToList();
     }
 
-    public async Task<List<Airport>> GetAirportsByCityAsync(string city)
+    public async Task<List<AirportResponseDto>> GetAirportsByCityAsync(string city)
     {
-        return await _genericRepository.GetAllFilteredAsync(a => a.City == city);
+        if (string.IsNullOrWhiteSpace(city))
+        {
+            throw new ArgumentException("City cannot be empty.");
+        }
+        var airports = await _genericRepository.GetAllFilteredAsync(a => a.City == city);
+        return airports.Select(a => new AirportResponseDto
+        {
+            Id = a.Id,
+            Name = a.Name,
+            Code = a.Code,
+            City = a.City,
+            Country = a.Country
+        }).ToList();
     }
 
-    public async Task<List<Airport>> GetAirportsByCodeAsync(string code)
+    public async Task<List<AirportResponseDto>> GetAirportsByCodeAsync(string code)
     {
-        return await _genericRepository.GetAllFilteredAsync(a => a.Code == code);
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            throw new ArgumentException("Code cannot be empty.");
+        }
+        var airports = await _genericRepository.GetAllFilteredAsync(a => a.Code == code);
+        return airports.Select(a => new AirportResponseDto
+        {
+            Id = a.Id,
+            Name = a.Name,
+            Code = a.Code,
+            City = a.City,
+            Country = a.Country
+        }).ToList();
     }
-    public async Task<Airport> SearchAirportsAsync(string searchTerm)
+    public async Task<AirportResponseDto> SearchAirportsAsync(string searchTerm)
     {
+        if (string.IsNullOrWhiteSpace(searchTerm))
+        {
+            throw new ArgumentException("Search term cannot be empty.");
+        }
         var airport = await _genericRepository.GetFirstOrDefaultAsync(a =>
             a.Name.Contains(searchTerm) ||
             a.Code.Contains(searchTerm) ||
@@ -124,6 +199,13 @@ public class AirportService : IAirportService
         {
             throw new ArgumentException("Search term cannot be empty.");
         }
-        return airport;
+        return new AirportResponseDto
+        {
+            Id = airport.Id,
+            Name = airport.Name,
+            Code = airport.Code,
+            City = airport.City,
+            Country = airport.Country
+        };
     }
 }

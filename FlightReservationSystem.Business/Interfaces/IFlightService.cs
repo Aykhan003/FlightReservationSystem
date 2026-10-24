@@ -1,23 +1,24 @@
-﻿using FlightReservationSystem.Entity.Enums;
+﻿using FlightReservationSystem.Business.Dtos.FlightDtos;
+using FlightReservationSystem.Entity.Enums;
 using FlightReservationSystem.Entity.Models;
 
 namespace FlightReservationSystem.Business.Interfaces
 {
     public interface IFlightService
     {
-        Task<Flight> CancelFlightAsync(int id);
-        Task<Flight> CreateFlightAsync(Flight flight);
+        Task<FlightResponseDto> CancelFlightAsync(int id);
+        Task<FlightResponseDto> CreateFlightAsync(CreateFlightDto createFlightDto);
         Task DeleteFlightAsync(int id);
-        Task<List<Flight>> GetAllFlightsAsync();
-        Task<List<Flight>> GetAvailableFlightsAsync(DateTime startDate, DateTime endDate);
-        Task<List<Flight>> GetAvailableSeatsAsync(int flightId);
-        Task<Flight> GetFlightByFlightNumberAsync(string flightNumber);
-        Task<Flight?> GetFlightByIdAsync(int id);
-        Task<List<Flight>> GetFlightsByAircraftIdAsync(int aircraftId);
-        Task<List<Flight>> GetFlightsByDateIntervalAsync(DateTime startDate, DateTime endDate);
-        Task<List<Flight>> GetFlightsByStatus(FlightStatus status);
-        Task<List<Flight>> GetFlightsByStatusAsync(FlightStatus status);
-        Task<Flight> SearchFlights(string flightNumber, int departureAirportId, int arrivalAirportId, DateTime departureDate);
-        Task<Flight> UpdateFlightAsync(Flight flight);
+        Task<List<FlightResponseDto>> GetAllFlightsAsync();
+        Task<List<AvailableFlightResponseDto>> GetAvailableFlightsAsync(DateTime startDate, DateTime endDate);
+        Task<List<AvailableFlightResponseDto>> GetAvailableSeatsAsync(int flightId);
+        Task<FlightResponseDto> GetFlightByFlightNumberAsync(string flightNumber);
+        Task<FlightResponseDto> GetFlightByIdAsync(int id);
+        Task<List<FlightResponseDto>> GetFlightsByAircraftIdAsync(int aircraftId);
+        Task<List<FlightResponseDto>> GetFlightsByDateIntervalAsync(DateTime startDate, DateTime endDate);
+        Task<List<FlightResponseDto>> GetFlightsByStatus(FlightStatus status);
+        Task<List<FlightResponseDto>> GetFlightsByStatusAsync(FlightStatus status);
+        Task<AvailableFlightResponseDto> SearchFlights(FlightSearchDto searchDto);
+        Task<FlightResponseDto> UpdateFlightAsync(int id, UpdateFlightDto updateFlightDto);
     }
 }

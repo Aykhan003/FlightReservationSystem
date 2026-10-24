@@ -19,9 +19,15 @@ public class MapperProfile : Profile
         CreateMap<UpdateAirportDto, Airport>();
         CreateMap<Airport, AirportResponseDto>().ReverseMap();
 
+        CreateMap<Aircraft, AircraftResponseDto>();
+
         CreateMap<CreateAircraftDto, Aircraft>();
-        CreateMap<UpdateAircraftDto, Aircraft>();
-        CreateMap<AircraftResponseDto, Aircraft>().ReverseMap();
+
+        CreateMap<UpdateAircraftDto, Aircraft>()
+            .ForMember(dest => dest.Id, opt => opt.Ignore())
+            .ForMember(dest => dest.RegistrationNumber, opt => opt.Ignore())
+            .ForMember(dest => dest.CreatedDate, opt => opt.Ignore())
+            .ForMember(dest => dest.UpdatedDate, opt => opt.Ignore());
 
         CreateMap<UpdateFlightDto, Flight>();
         CreateMap<Flight, FlightResponseDto>().ReverseMap();

@@ -1,18 +1,19 @@
-﻿using FlightReservationSystem.Entity.Models;
+﻿using FlightReservationSystem.Business.Dtos.AirportDtos;
+using FlightReservationSystem.Entity.Models;
 
 namespace FlightReservationSystem.Business.Interfaces
 {
     public interface IAirportService
     {
         Task<bool> AirportExistsAsync(int id);
-        Task<Airport> CreateAirportAsync(Airport airport);
+        Task<AirportResponseDto> CreateAirportAsync(CreateAirportDto createAirportDto);
         Task DeleteAirportAsync(int id);
-        Task<Airport?> GetAirportByIdAsync(int id);
-        Task<List<Airport>> GetAirportsByCityAsync(string city);
-        Task<List<Airport>> GetAirportsByCodeAsync(string code);
-        Task<List<Airport>> GetAirportsByCountryAsync(string country);
-        Task<List<Airport>> GetAllAirportsAsync();
-        Task<Airport> SearchAirportsAsync(string searchTerm);
-        Task<Airport> UpdateAirportAsync(Airport airport);
+        Task<AirportResponseDto> GetAirportByIdAsync(int id);
+        Task<List<AirportResponseDto>> GetAirportsByCityAsync(string city);
+        Task<List<AirportResponseDto>> GetAirportsByCodeAsync(string code);
+        Task<List<AirportResponseDto>> GetAirportsByCountryAsync(string country);
+        Task<List<AirportResponseDto>> GetAllAirportsAsync();
+        Task<AirportResponseDto> SearchAirportsAsync(string searchTerm);
+        Task<AirportResponseDto> UpdateAirportAsync(int id, UpdateAirportDto updateAirportDto);
     }
 }

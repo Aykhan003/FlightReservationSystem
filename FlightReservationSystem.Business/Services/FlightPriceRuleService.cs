@@ -2,23 +2,28 @@
 using FlightReservationSystem.Entity.Models;
 using FlightReservationSystem.Entity.Enums;
 using FlightReservationSystem.Business.Interfaces;
+using AutoMapper;
+using FlightReservationSystem.Business.Dtos.FlightPriceRuleDtos;
 namespace FlightReservationSystem.Business.Services;
 
 public class FlightPriceRuleService : IFlightPriceRuleService
 {
     private readonly IGenericRepository<FlightPriceRule> _flightPriceRuleRepository;
     private readonly IGenericRepository<Flight> _flightRepository;
-    public FlightPriceRuleService(IGenericRepository<FlightPriceRule> flightPriceRuleRepository, IGenericRepository<Flight> flightRepository)
+    private readonly IMapper _mapper;
+    public FlightPriceRuleService(IGenericRepository<FlightPriceRule> flightPriceRuleRepository, IGenericRepository<Flight> flightRepository, IMapper mapper)
     {
         _flightPriceRuleRepository = flightPriceRuleRepository;
         _flightRepository = flightRepository;
+        _mapper = mapper;
     }
 
-    public async Task<List<FlightPriceRule>> GetAllFlightPriceRulesAsync()
+    public async Task<List<FlightPriceRuleResponseDto>> GetAllFlightPriceRulesAsync()
     {
-        return await _flightPriceRuleRepository.GetAllAsync();
+        var flightPriceRules = await _flightPriceRuleRepository.GetAllAsync();
+        return _mapper.Map<List<FlightPriceRuleResponseDto>>(flightPriceRules);
     }
-    public async Task<FlightPriceRule> GetFlightPriceRuleByIdAsync(int id)
+    public async Task<FlightPriceRuleResponseDto> GetFlightPriceRuleByIdAsync(int id)
     {
         if (id <= 0)
         {
@@ -29,68 +34,84 @@ public class FlightPriceRuleService : IFlightPriceRuleService
         {
             throw new KeyNotFoundException($"Flight price rule with ID {id} not found.");
         }
-        return existingRule;
+        return _mapper.Map<FlightPriceRuleResponseDto>(existingRule);
     }
-    public async Task<FlightPriceRule> AddFlightPriceRuleAsync(FlightPriceRule flightPriceRule)
+    public async Task<FlightPriceRuleResponseDto> AddFlightPriceRuleAsync(CreateFlightPriceRuleDto createFlightPriceRuleDto)
     {
-        var flight = await _flightRepository.GetByIdAsync(flightPriceRule.FlightId);
+        if (createFlightPriceRuleDto == null)
+        {
+            throw new ArgumentNullException(nameof(createFlightPriceRuleDto), "Flight price rule data cannot be null.");
+        }
+        if (createFlightPriceRuleDto.FlightId <= 0)
+        {
+            throw new ArgumentException("Invalid flight ID.");
+        }
+        var flight = await _flightRepository.GetByIdAsync(createFlightPriceRuleDto.FlightId);
         if (flight == null)
         {
-            throw new KeyNotFoundException($"Flight with ID {flightPriceRule.FlightId} not found.");
+            throw new KeyNotFoundException($"Flight with ID {createFlightPriceRuleDto.FlightId} not found.");
         }
-        if (flightPriceRule.AvailableSeatLimit <= 0)
+        if (createFlightPriceRuleDto.AvailableSeatLimit <= 0)
         {
             throw new ArgumentException("Available seat limit must be a positive value.");
         }
-        if (flightPriceRule.BasePrice <= 0)
+        if (createFlightPriceRuleDto.BasePrice <= 0)
         {
             throw new ArgumentException("Base price must be a positive value.");
         }
-        if (flightPriceRule.DiscountPercentage < 0 || flightPriceRule.DiscountPercentage > 100)
+        if (createFlightPriceRuleDto.DiscountPercentage < 0 || createFlightPriceRuleDto.DiscountPercentage > 100)
         {
             throw new ArgumentException("Discount percentage must be between 0 and 100.");
         }
-        if (ClassType.Economy != flightPriceRule.ClassType && ClassType.Business != flightPriceRule.ClassType)
+        if (ClassType.Economy != createFlightPriceRuleDto.ClassType && ClassType.Business != createFlightPriceRuleDto.ClassType)
         {
             throw new ArgumentException("Invalid class type.");
         }
+        var flightPriceRule = _mapper.Map<FlightPriceRule>(createFlightPriceRuleDto);
         await _flightPriceRuleRepository.AddAsync(flightPriceRule);
         await _flightPriceRuleRepository.SaveChangesAsync();
-        return flightPriceRule;
+        return _mapper.Map<FlightPriceRuleResponseDto>(flightPriceRule);
     }
-    public async Task<FlightPriceRule> UpdateFlightPriceRuleAsync(FlightPriceRule flightPriceRule)
+    public async Task<FlightPriceRuleResponseDto> UpdateFlightPriceRuleAsync(int id, UpdateFlightPriceRuleDto updateFlightPriceRuleDto)
     {
-        var existingRule = await _flightPriceRuleRepository.GetByIdAsync(flightPriceRule.Id);
+        if (id <= 0)
+        {
+            throw new ArgumentException("Invalid flight price rule ID.");
+        }
+        if (updateFlightPriceRuleDto == null)
+        {
+            throw new ArgumentNullException(nameof(updateFlightPriceRuleDto), "Flight price rule data cannot be null.");
+        }
+        var existingRule = await _flightPriceRuleRepository.GetByIdAsync(id);
         if (existingRule == null)
         {
-            throw new KeyNotFoundException($"Flight price rule with ID {flightPriceRule.Id} not found.");
+            throw new KeyNotFoundException($"Flight price rule with ID {id} not found.");
         }
-        if (flightPriceRule.AvailableSeatLimit <= 0)
+        if (updateFlightPriceRuleDto.AvailableSeatLimit <= 0)
         {
             throw new ArgumentException("Available seat limit must be a positive value.");
         }
-        if (flightPriceRule.BasePrice <= 0)
+        if (updateFlightPriceRuleDto.BasePrice <= 0)
         {
             throw new ArgumentException("Base price must be a positive value.");
         }
-        if (flightPriceRule.DiscountPercentage < 0 || flightPriceRule.DiscountPercentage > 100)
+        if (updateFlightPriceRuleDto.DiscountPercentage < 0 || updateFlightPriceRuleDto.DiscountPercentage > 100)
         {
             throw new ArgumentException("Discount percentage must be between 0 and 100.");
         }
-        if (ClassType.Economy != flightPriceRule.ClassType && ClassType.Business != flightPriceRule.ClassType)
-        {
-            throw new ArgumentException("Invalid class type.");
-        }
-        existingRule.BasePrice = flightPriceRule.BasePrice;
-        existingRule.AvailableSeatLimit = flightPriceRule.AvailableSeatLimit;
-        existingRule.DiscountPercentage = flightPriceRule.DiscountPercentage;
-        existingRule.ClassType = flightPriceRule.ClassType;
+        existingRule.BasePrice = updateFlightPriceRuleDto.BasePrice;
+        existingRule.AvailableSeatLimit = updateFlightPriceRuleDto.AvailableSeatLimit;
+        existingRule.DiscountPercentage = updateFlightPriceRuleDto.DiscountPercentage;
         await _flightPriceRuleRepository.UpdateAsync(existingRule);
         await _flightPriceRuleRepository.SaveChangesAsync();
-        return existingRule;
+        return _mapper.Map<FlightPriceRuleResponseDto>(existingRule);
     }
     public async Task RemoveFlightPriceRuleAsync(int id)
     {
+        if (id <= 0)
+        {
+            throw new ArgumentException("Invalid flight price rule ID.");
+        }
         var existingRule = await _flightPriceRuleRepository.GetByIdAsync(id);
         if (existingRule == null)
         {
@@ -104,13 +125,17 @@ public class FlightPriceRuleService : IFlightPriceRuleService
         await _flightPriceRuleRepository.DeleteAsync(existingRule);
         await _flightPriceRuleRepository.SaveChangesAsync();
     }
-    public async Task<List<FlightPriceRule>> GetFlightPriceRulesByFlightIdAsync(int flightId)
+    public async Task<List<FlightPriceRuleResponseDto>> GetFlightPriceRulesByFlightIdAsync(int flightId)
     {
+        if (flightId <= 0)
+        {
+            throw new ArgumentException("Invalid flight ID.");
+        }
         var flight = await _flightRepository.GetByIdAsync(flightId);
         if (flight == null)
         {
             throw new KeyNotFoundException($"Flight with ID {flightId} not found.");
         }
-        return await _flightPriceRuleRepository.GetAllFilteredAsync(r => r.FlightId == flightId);
+        return _mapper.Map<List<FlightPriceRuleResponseDto>>(await _flightPriceRuleRepository.FindAsync(r => r.FlightId == flightId));
     }
 }

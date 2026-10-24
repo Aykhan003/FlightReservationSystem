@@ -1,14 +1,15 @@
-﻿using FlightReservationSystem.Entity.Models;
+﻿using FlightReservationSystem.Business.Dtos.FlightPriceRuleDtos;
+using FlightReservationSystem.Entity.Models;
 
 namespace FlightReservationSystem.Business.Interfaces
 {
     public interface IFlightPriceRuleService
     {
-        Task<FlightPriceRule> AddFlightPriceRuleAsync(FlightPriceRule flightPriceRule);
-        Task<List<FlightPriceRule>> GetAllFlightPriceRulesAsync();
-        Task<FlightPriceRule> GetFlightPriceRuleByIdAsync(int id);
-        Task<List<FlightPriceRule>> GetFlightPriceRulesByFlightIdAsync(int flightId);
+        Task<FlightPriceRuleResponseDto> AddFlightPriceRuleAsync(CreateFlightPriceRuleDto createFlightPriceRuleDto);
+        Task<List<FlightPriceRuleResponseDto>> GetAllFlightPriceRulesAsync();
+        Task<FlightPriceRuleResponseDto> GetFlightPriceRuleByIdAsync(int id);
+        Task<List<FlightPriceRuleResponseDto>> GetFlightPriceRulesByFlightIdAsync(int flightId);
         Task RemoveFlightPriceRuleAsync(int id);
-        Task<FlightPriceRule> UpdateFlightPriceRuleAsync(FlightPriceRule flightPriceRule);
+        Task<FlightPriceRuleResponseDto> UpdateFlightPriceRuleAsync(int id, UpdateFlightPriceRuleDto updateFlightPriceRuleDto);
     }
 }

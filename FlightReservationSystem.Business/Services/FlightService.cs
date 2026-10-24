@@ -1,4 +1,5 @@
-﻿using FlightReservationSystem.Business.Interfaces;
+﻿using FlightReservationSystem.Business.Dtos.FlightDtos;
+using FlightReservationSystem.Business.Interfaces;
 using FlightReservationSystem.DataAccess.Interfaces;
 using FlightReservationSystem.Entity.Enums;
 using FlightReservationSystem.Entity.Models;
@@ -13,13 +14,27 @@ public class FlightService : IFlightService
         _flightRepository = flightRepository;
     }
 
-    public async Task<List<Flight>> GetAllFlightsAsync()
+    public async Task<List<FlightResponseDto>> GetAllFlightsAsync()
     {
-        return await _flightRepository.GetAllAsync();
+        var flights = await _flightRepository.GetAllAsync();
+        return flights.Select(f => new FlightResponseDto
+        {
+            Id = f.Id,
+            FlightNumber = f.FlightNumber,
+            DepartureAirport = f.DepartureAirport.Name,
+            ArrivalAirport = f.ArrivalAirport.Name,
+            DepartureTime = f.DepartureTime,
+            ArrivalTime = f.ArrivalTime,
+            AircraftId = f.AircraftId,
+        }).ToList();
     }
 
-    public async Task<Flight?> GetFlightByIdAsync(int id)
+    public async Task<FlightResponseDto> GetFlightByIdAsync(int id)
     {
+        if (id <= 0)
+        {
+            throw new ArgumentException("Invalid flight ID.");
+        }
         var existingFlight = await _flightRepository.GetByIdAsync(id);
         if (existingFlight == null)
         {
@@ -45,10 +60,23 @@ public class FlightService : IFlightService
         {
             throw new InvalidOperationException("Arrival time cannot be in the past.");
         }
-        return existingFlight;
+        return new FlightResponseDto
+        {
+            Id = existingFlight.Id,
+            FlightNumber = existingFlight.FlightNumber,
+            DepartureAirport = existingFlight.DepartureAirport.Name,
+            ArrivalAirport = existingFlight.ArrivalAirport.Name,
+            DepartureTime = existingFlight.DepartureTime,
+            ArrivalTime = existingFlight.ArrivalTime,
+            AircraftId = existingFlight.AircraftId
+        };
     }
-    public async Task<List<Flight>> GetFlightsByAircraftIdAsync(int aircraftId)
+    public async Task<List<FlightResponseDto>> GetFlightsByAircraftIdAsync(int aircraftId)
     {
+        if (aircraftId <= 0)
+        {
+            throw new ArgumentException("Invalid aircraft ID.");
+        }
         var flights = await _flightRepository.GetAllFilteredAsync(f => f.AircraftId == aircraftId);
         if (flights == null || flights.Count == 0)
         {
@@ -66,9 +94,18 @@ public class FlightService : IFlightService
         {
             throw new InvalidOperationException("One or more flights have an invalid status.");
         }
-        return flights;
+        return flights.Select(f => new FlightResponseDto
+        {
+            Id = f.Id,
+            FlightNumber = f.FlightNumber,
+            DepartureAirport = f.DepartureAirport.Name,
+            ArrivalAirport = f.ArrivalAirport.Name,
+            DepartureTime = f.DepartureTime,
+            ArrivalTime = f.ArrivalTime,
+            AircraftId = f.AircraftId
+        }).ToList();
     }
-    public async Task<List<Flight>> GetFlightsByStatusAsync(FlightStatus status)
+    public async Task<List<FlightResponseDto>> GetFlightsByStatusAsync(FlightStatus status)
     {
         if (!Enum.IsDefined(typeof(FlightStatus), status))
         {
@@ -95,83 +132,119 @@ public class FlightService : IFlightService
         {
             throw new InvalidOperationException("One or more flights have departure time later than arrival time.");
         }
-        return flights;
+        return flights.Select(f => new FlightResponseDto
+        {
+            Id = f.Id,
+            FlightNumber = f.FlightNumber,
+            DepartureAirport = f.DepartureAirport.Name,
+            ArrivalAirport = f.ArrivalAirport.Name,
+            DepartureTime = f.DepartureTime,
+            ArrivalTime = f.ArrivalTime,
+            AircraftId = f.AircraftId
+        }).ToList();
     }
-    public async Task<Flight> CreateFlightAsync(Flight flight)
+    public async Task<FlightResponseDto> CreateFlightAsync(CreateFlightDto createFlightDto)
     {
-        if (flight.DepartureTime >= flight.ArrivalTime)
+        if (createFlightDto.DepartureTime >= createFlightDto.ArrivalTime)
         {
             throw new InvalidOperationException("Departure time must be earlier than arrival time.");
         }
-        if (flight.DepartureAirportId == flight.ArrivalAirportId)
+        if (createFlightDto.DepartureAirportId == createFlightDto.ArrivalAirportId)
         {
             throw new InvalidOperationException("Departure and arrival airports cannot be the same.");
         }
-        if (!Enum.IsDefined(typeof(FlightStatus), flight.Status))
-        {
-            throw new InvalidOperationException("Invalid flight status.");
-        }
-        if (flight.DepartureTime < DateTime.UtcNow)
+        if (createFlightDto.DepartureTime < DateTime.UtcNow)
         {
             throw new InvalidOperationException("Departure time cannot be in the past.");
         }
-        if (flight.ArrivalTime < DateTime.UtcNow)
+        if (createFlightDto.ArrivalTime < DateTime.UtcNow)
         {
             throw new InvalidOperationException("Arrival time cannot be in the past.");
         }
-        if (await _flightRepository.AnyAsync(f => f.FlightNumber == flight.FlightNumber))
+        if (await _flightRepository.AnyAsync(f => f.FlightNumber == createFlightDto.FlightNumber))
         {
-            throw new InvalidOperationException($"A flight with number {flight.FlightNumber} already exists.");
+            throw new InvalidOperationException($"A flight with number {createFlightDto.FlightNumber} already exists.");
         }
-        if (await _flightRepository.AnyAsync(f => f.AircraftId == flight.AircraftId &&
-            ((flight.DepartureTime >= f.DepartureTime && flight.DepartureTime <= f.ArrivalTime) ||
-             (flight.ArrivalTime >= f.DepartureTime && flight.ArrivalTime <= f.ArrivalTime))))
+        if (await _flightRepository.AnyAsync(f => f.AircraftId == createFlightDto.AircraftId &&
+            ((createFlightDto.DepartureTime >= f.DepartureTime && createFlightDto.DepartureTime <= f.ArrivalTime) ||
+             (createFlightDto.ArrivalTime >= f.DepartureTime && createFlightDto.ArrivalTime <= f.ArrivalTime))))
         {
-            throw new InvalidOperationException($"The aircraft with ID {flight.AircraftId} is already scheduled for another flight during the specified time.");
+            throw new InvalidOperationException($"The aircraft with ID {createFlightDto.AircraftId} is already scheduled for another flight during the specified time.");
         }
+        var flight = new Flight
+        {
+            FlightNumber = createFlightDto.FlightNumber,
+            AircraftId = createFlightDto.AircraftId,
+            DepartureAirportId = createFlightDto.DepartureAirportId,
+            ArrivalAirportId = createFlightDto.ArrivalAirportId,
+            DepartureTime = createFlightDto.DepartureTime,
+            ArrivalTime = createFlightDto.ArrivalTime,
+            Status = FlightStatus.Scheduled
+        };
         await _flightRepository.AddAsync(flight);
         await _flightRepository.SaveChangesAsync();
-        return flight;
+        return new FlightResponseDto
+        {
+            Id = flight.Id,
+            FlightNumber = flight.FlightNumber,
+            DepartureAirport = flight.DepartureAirport.Name,
+            ArrivalAirport = flight.ArrivalAirport.Name,
+            DepartureTime = flight.DepartureTime,
+            ArrivalTime = flight.ArrivalTime,
+            AircraftId = flight.AircraftId
+        };
     }
-    public async Task<Flight> UpdateFlightAsync(Flight flight)
+    public async Task<FlightResponseDto> UpdateFlightAsync(int id, UpdateFlightDto updateFlightDto)
     {
-        var existingFlight = await _flightRepository.GetByIdAsync(flight.Id);
+        if (id <= 0)
+        {
+            throw new ArgumentException("Invalid flight ID.");
+        }
+        var existingFlight = await _flightRepository.GetByIdAsync(id);
         if (existingFlight == null)
         {
-            throw new KeyNotFoundException($"Flight with ID {flight.Id} not found.");
+            throw new KeyNotFoundException($"Flight with ID {id} not found.");
         }
-        if (flight.DepartureTime >= flight.ArrivalTime)
+        if (updateFlightDto.DepartureTime >= updateFlightDto.ArrivalTime)
         {
             throw new InvalidOperationException("Departure time must be earlier than arrival time.");
         }
-        if (flight.DepartureAirportId == flight.ArrivalAirportId)
+        if (updateFlightDto.DepartureAirportId == updateFlightDto.ArrivalAirportId)
         {
             throw new InvalidOperationException("Departure and arrival airports cannot be the same.");
         }
-        if (!Enum.IsDefined(typeof(FlightStatus), flight.Status))
-        {
-            throw new InvalidOperationException("Invalid flight status.");
-        }
-        if (flight.DepartureTime < DateTime.UtcNow)
+        if (updateFlightDto.DepartureTime < DateTime.UtcNow)
         {
             throw new InvalidOperationException("Departure time cannot be in the past.");
         }
-        if (flight.ArrivalTime < DateTime.UtcNow)
+        if (updateFlightDto.ArrivalTime < DateTime.UtcNow)
         {
             throw new InvalidOperationException("Arrival time cannot be in the past.");
         }
-        existingFlight.AircraftId = flight.AircraftId;  //automapper
-        existingFlight.DepartureAirportId = flight.DepartureAirportId;
-        existingFlight.ArrivalAirportId = flight.ArrivalAirportId;
-        existingFlight.DepartureTime = flight.DepartureTime;
-        existingFlight.ArrivalTime = flight.ArrivalTime;
-        existingFlight.Status = flight.Status;
+        existingFlight.AircraftId = updateFlightDto.AircraftId;  //automapper
+        existingFlight.DepartureAirportId = updateFlightDto.DepartureAirportId;
+        existingFlight.ArrivalAirportId = updateFlightDto.ArrivalAirportId;
+        existingFlight.DepartureTime = updateFlightDto.DepartureTime;
+        existingFlight.ArrivalTime = updateFlightDto.ArrivalTime;
         await _flightRepository.UpdateAsync(existingFlight);
         await _flightRepository.SaveChangesAsync();
-        return existingFlight;
+        return new FlightResponseDto
+        {
+            Id = existingFlight.Id,
+            FlightNumber = existingFlight.FlightNumber,
+            DepartureAirport = existingFlight.DepartureAirport.Name,
+            ArrivalAirport = existingFlight.ArrivalAirport.Name,
+            DepartureTime = existingFlight.DepartureTime,
+            ArrivalTime = existingFlight.ArrivalTime,
+            AircraftId = existingFlight.AircraftId
+        };
     }
     public async Task DeleteFlightAsync(int id)
     {
+        if (id <= 0)
+        {
+            throw new ArgumentException("Invalid flight ID.");
+        }
         var existingFlight = await _flightRepository.GetByIdAsync(id);
         if (existingFlight == null)
         {
@@ -181,8 +254,12 @@ public class FlightService : IFlightService
         await _flightRepository.SaveChangesAsync();
     }
 
-    public async Task<Flight> CancelFlightAsync(int id)
+    public async Task<FlightResponseDto> CancelFlightAsync(int id)
     {
+        if (id <= 0)
+        {
+            throw new ArgumentException("Invalid flight ID.");
+        }
         var existingFlight = await _flightRepository.GetByIdAsync(id);
         if (existingFlight == null)
         {
@@ -203,18 +280,40 @@ public class FlightService : IFlightService
         existingFlight.Status = FlightStatus.Cancelled;
         await _flightRepository.UpdateAsync(existingFlight);
         await _flightRepository.SaveChangesAsync();
-        return existingFlight;
+        return new FlightResponseDto
+        {
+            Id = existingFlight.Id,
+            FlightNumber = existingFlight.FlightNumber,
+            DepartureAirport = existingFlight.DepartureAirport.Name,
+            ArrivalAirport = existingFlight.ArrivalAirport.Name,
+            DepartureTime = existingFlight.DepartureTime,
+            ArrivalTime = existingFlight.ArrivalTime,
+            AircraftId = existingFlight.AircraftId
+        };
     }
-    public async Task<Flight> GetFlightByFlightNumberAsync(string flightNumber)
+    public async Task<FlightResponseDto> GetFlightByFlightNumberAsync(string flightNumber)
     {
+        if (string.IsNullOrWhiteSpace(flightNumber))
+        {
+            throw new ArgumentException("Flight number cannot be empty.");
+        }
         var existingFlight = await _flightRepository.FirstOrDefaultAsync(f => f.FlightNumber == flightNumber);
         if (existingFlight == null)
         {
             throw new KeyNotFoundException($"Flight with number {flightNumber} not found.");
         }
-        return existingFlight;
+        return new FlightResponseDto
+        {
+            Id = existingFlight.Id,
+            FlightNumber = existingFlight.FlightNumber,
+            DepartureAirport = existingFlight.DepartureAirport.Name,
+            ArrivalAirport = existingFlight.ArrivalAirport.Name,
+            DepartureTime = existingFlight.DepartureTime,
+            ArrivalTime = existingFlight.ArrivalTime,
+            AircraftId = existingFlight.AircraftId
+        };
     }
-    public async Task<List<Flight>> GetFlightsByDateIntervalAsync(DateTime startDate, DateTime endDate)
+    public async Task<List<FlightResponseDto>> GetFlightsByDateIntervalAsync(DateTime startDate, DateTime endDate)
     {
         if (startDate >= endDate)
         {
@@ -233,9 +332,18 @@ public class FlightService : IFlightService
         {
             throw new KeyNotFoundException($"No flights found between {startDate} and {endDate}.");
         }
-        return flights;
+        return flights.Select(f => new FlightResponseDto
+        {
+            Id = f.Id,
+            FlightNumber = f.FlightNumber,
+            DepartureAirport = f.DepartureAirport.Name,
+            ArrivalAirport = f.ArrivalAirport.Name,
+            DepartureTime = f.DepartureTime,
+            ArrivalTime = f.ArrivalTime,
+            AircraftId = f.AircraftId
+        }).ToList();
     }
-    public async Task<List<Flight>> GetFlightsByStatus(FlightStatus status)
+    public async Task<List<FlightResponseDto>> GetFlightsByStatus(FlightStatus status)
     {
         if (!Enum.IsDefined(typeof(FlightStatus), status))
         {
@@ -250,9 +358,18 @@ public class FlightService : IFlightService
         {
             throw new InvalidOperationException("One or more flights have departure time later than arrival time.");
         }
-        return flights;
+        return flights.Select(f => new FlightResponseDto
+        {
+            Id = f.Id,
+            FlightNumber = f.FlightNumber,
+            DepartureAirport = f.DepartureAirport.Name,
+            ArrivalAirport = f.ArrivalAirport.Name,
+            DepartureTime = f.DepartureTime,
+            ArrivalTime = f.ArrivalTime,
+            AircraftId = f.AircraftId
+        }).ToList();
     }
-    public async Task<List<Flight>> GetAvailableFlightsAsync(DateTime startDate, DateTime endDate)
+    public async Task<List<AvailableFlightResponseDto>> GetAvailableFlightsAsync(DateTime startDate, DateTime endDate)
     {
         if (startDate >= endDate)
         {
@@ -266,16 +383,29 @@ public class FlightService : IFlightService
         {
             throw new InvalidOperationException("End date cannot be in the past.");
         }
-        var flights = await _flightRepository.FindAsync(f => f.DepartureTime >= startDate && f.ArrivalTime <= endDate && f.Status == FlightStatus.Scheduled);
+        var flights = await _flightRepository.GetAllFilteredAsync(f => f.DepartureTime >= startDate && f.ArrivalTime <= endDate && f.Status == FlightStatus.Scheduled, includeProperties: "DepartureAirport,ArrivalAirport");
         if (flights == null || flights.Count == 0)
         {
             throw new KeyNotFoundException($"No available flights found between {startDate} and {endDate}.");
         }
-        return flights;
+        return flights.Select(f => new AvailableFlightResponseDto
+        {
+            FlightId = f.Id,
+            FlightNumber = f.FlightNumber,
+            DepartureAirport = f.DepartureAirport,
+            ArrivalAirport = f.ArrivalAirport,
+            DepartureTime = f.DepartureTime,
+            ArrivalTime = f.ArrivalTime,
+        }).ToList();
     }
-    public async Task<List<Flight>> GetAvailableSeatsAsync(int flightId)
+    public async Task<List<AvailableFlightResponseDto>> GetAvailableSeatsAsync(int flightId)
     {
-        var existingFlight = await _flightRepository.GetByIdAsync(flightId);
+        if (flightId <= 0)
+        {
+            throw new ArgumentException("Invalid flight ID.");
+        }
+        var flight = await _flightRepository.GetAllFilteredAsync(f => f.Id == flightId, includeProperties: "DepartureAirport,ArrivalAirport,Aircraft,Reservations,Tickets,FlightPriceRules");
+        var existingFlight = flight.FirstOrDefault();
         if (existingFlight == null)
         {
             throw new KeyNotFoundException($"Flight with ID {flightId} not found.");
@@ -288,19 +418,52 @@ public class FlightService : IFlightService
         {
             throw new InvalidOperationException("Cannot get available seats for a flight that has already departed.");
         }
-        return await _flightRepository.FindAsync(f => f.Id == flightId && f.Status == FlightStatus.Scheduled);
-    }
-    public async Task<Flight> SearchFlights(string flightNumber, int departureAirportId, int arrivalAirportId, DateTime departureDate)
-    {
-        var existingFlight = await _flightRepository.FirstOrDefaultAsync(f =>
-            f.FlightNumber == flightNumber &&
-            f.DepartureAirportId == departureAirportId &&
-            f.ArrivalAirportId == arrivalAirportId &&
-            f.DepartureTime.Date == departureDate.Date);
-        if (existingFlight == null)
+        var tickets = existingFlight.Reservations.Where(r => r.Status != ReservationStatus.Cancelled).SelectMany(r => r.Tickets).Where(t => t.Status == TicketStatus.Cancelled).ToList();
+        int availableBusinessSeats =
+        existingFlight.Aircraft.BusinessClassSeats -
+        tickets.Count(t => t.ClassType == ClassType.Business);
+        int availableEconomySeats =
+        existingFlight.Aircraft.EconomyClassSeats -
+        tickets.Count(t => t.ClassType == ClassType.Economy);
+        var prices = existingFlight.FlightPriceRules
+       .Select(p => p.BasePrice * (1 - p.DiscountPercentage / 100m))
+       .ToList();
+        decimal minimumPrice = prices.Any() ? prices.Min() : 0m;
+        return new List<AvailableFlightResponseDto>
         {
-            throw new KeyNotFoundException($"No flight found with number {flightNumber} from airport ID {departureAirportId} to airport ID {arrivalAirportId} on {departureDate.ToShortDateString()}.");
+            new AvailableFlightResponseDto
+            {
+                FlightId = existingFlight.Id,
+                FlightNumber = existingFlight.FlightNumber,
+                DepartureAirport = existingFlight.DepartureAirport,
+                ArrivalAirport = existingFlight.ArrivalAirport,
+                DepartureTime = existingFlight.DepartureTime,
+                ArrivalTime = existingFlight.ArrivalTime,
+                AvailableBusinessClassSeats = availableBusinessSeats,
+                AvailableEconomyClassSeats = availableEconomySeats,
+                MinimumPrice = minimumPrice
+            }
+        };
+    }
+    public async Task<AvailableFlightResponseDto> SearchFlights(FlightSearchDto searchDto)
+    {
+        var existingFlight = await _flightRepository.GetAllFilteredAsync(f =>
+            f.DepartureAirport.Code == searchDto.DepartureAirportCode &&
+            f.ArrivalAirport.Code == searchDto.ArrivalAirportCode &&
+            f.DepartureTime.Date == searchDto.DepartureDate.Date);
+        if (!existingFlight.Any())
+        {
+            throw new KeyNotFoundException($"No flight found with from airport code {searchDto.DepartureAirportCode} to airport code {searchDto.ArrivalAirportCode} on {searchDto.DepartureDate.ToShortDateString()}.");
         }
-        return existingFlight;
+        var flight = existingFlight.First();
+        return new AvailableFlightResponseDto
+        {
+            FlightId = existingFlight.First().Id,
+            FlightNumber = existingFlight.First().FlightNumber,
+            DepartureAirport = existingFlight.First().DepartureAirport,
+            ArrivalAirport = existingFlight.First().ArrivalAirport,
+            DepartureTime = existingFlight.First().DepartureTime,
+            ArrivalTime = existingFlight.First().ArrivalTime,
+        };
     }
 }

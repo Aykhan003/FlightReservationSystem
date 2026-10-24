@@ -1,4 +1,5 @@
-﻿using FlightReservationSystem.Business.Dtos.FlightDtos;
+﻿using FlightReservationSystem.Business.Dtos.AircraftDtos;
+using FlightReservationSystem.Business.Dtos.FlightDtos;
 using FlightReservationSystem.Business.Interfaces;
 using FlightReservationSystem.DataAccess.Interfaces;
 using FlightReservationSystem.Entity.Enums;
@@ -15,11 +16,21 @@ public class AircraftService : IAircraftService
         _genericRepository = genericRepository;
         _flightRepository = flightRepository;
     }
-    public async Task<List<Aircraft>> GetAllAircraftsAsync()
+    public async Task<List<AircraftResponseDto>> GetAllAircraftsAsync()
     {
-        return await _genericRepository.GetAllAsync();
+        var aircrafts = await _genericRepository.GetAllAsync();
+        return aircrafts.Select(a => new AircraftResponseDto
+        {
+            Id = a.Id,
+            Model = a.Model,
+            RegistrationNumber = a.RegistrationNumber,
+            Capacity = a.Capacity,
+            BusinessClassSeats = a.BusinessClassSeats,
+            EconomyClassSeats = a.EconomyClassSeats,
+            Status = a.Status
+        }).ToList();
     }
-    public async Task<Aircraft?> GetAircraftByIdAsync(int id)
+    public async Task<AircraftResponseDto> GetAircraftByIdAsync(int id)
     {
         if (id <= 0)
         {
@@ -30,78 +41,135 @@ public class AircraftService : IAircraftService
         {
             throw new KeyNotFoundException($"Aircraft with ID {id} not found.");
         }
-        return existingAircraft;
-    }
-    public async Task<Aircraft> CreateAircraftAsync(Aircraft aircraft)
-    {
-        var existingAircraft = await _genericRepository.GetByIdAsync(aircraft.Id);
-        if (existingAircraft != null)
-        {
-            throw new InvalidOperationException("Aircraft with the same ID already exists.");
-        }
-        if (string.IsNullOrWhiteSpace(aircraft.Model) || string.IsNullOrWhiteSpace(aircraft.RegistrationNumber))
-        {
-            throw new ArgumentException("Aircraft model and registration number cannot be empty.");
-        }
-        if (aircraft.Capacity <= 0 || aircraft.BusinessClassSeats < 0 || aircraft.EconomyClassSeats < 0)
-        {
-            throw new ArgumentException("Aircraft capacity and seat counts must be positive.");
-        }
-        if (aircraft.BusinessClassSeats + aircraft.EconomyClassSeats > aircraft.Capacity)
-        {
-            throw new ArgumentException("Total seats cannot exceed aircraft capacity.");
-        }
-        if (!Enum.IsDefined(typeof(AircraftStatus), aircraft.Status))
-        {
-            throw new ArgumentException("Invalid aircraft status.");
-        }
-        await _genericRepository.AddAsync(aircraft);
-        await _genericRepository.SaveChangesAsync();
-        return aircraft;
-    }
-    public async Task<Aircraft> UpdateAircraftAsync(Aircraft aircraft)
-    {
-        var existingAircraft = await _genericRepository.GetByIdAsync(aircraft.Id);
-        if (existingAircraft == null)
-        {
-            throw new KeyNotFoundException($"Aircraft with ID {aircraft.Id} not found.");
-        }
-        if (string.IsNullOrWhiteSpace(aircraft.Model) || string.IsNullOrWhiteSpace(aircraft.RegistrationNumber))
-        {
-            throw new ArgumentException("Aircraft model and registration number cannot be empty.");
-        }
-        if (aircraft.Capacity <= 0 || aircraft.BusinessClassSeats < 0 || aircraft.EconomyClassSeats < 0)
-        {
-            throw new ArgumentException("Aircraft capacity and seat counts must be positive.");
-        }
-        if (aircraft.BusinessClassSeats + aircraft.EconomyClassSeats > aircraft.Capacity)
-        {
-            throw new ArgumentException("Total seats cannot exceed aircraft capacity.");
-        }
-        if (!Enum.IsDefined(typeof(AircraftStatus), aircraft.Status))
-        {
-            throw new ArgumentException("Invalid aircraft status.");
-        }
-        var aircraftWithSameRegistration = await _genericRepository.FirstOrDefaultAsync(a => a.RegistrationNumber == aircraft.RegistrationNumber && a.Id != aircraft.Id);
-        if (aircraftWithSameRegistration != null)
-        {
-            throw new InvalidOperationException("Another aircraft with the same registration number already exists.");
-        }
-        var updatedAircraft = new Aircraft //automapper istifade etmeliyem
+        return new AircraftResponseDto
         {
             Id = existingAircraft.Id,
+            Model = existingAircraft.Model,
+            RegistrationNumber = existingAircraft.RegistrationNumber,
+            Capacity = existingAircraft.Capacity,
+            BusinessClassSeats = existingAircraft.BusinessClassSeats,
+            EconomyClassSeats = existingAircraft.EconomyClassSeats,
+            Status = existingAircraft.Status
+        };
+    }
+    public async Task<AircraftResponseDto> CreateAircraftAsync(
+    CreateAircraftDto createAircraftDto)
+    {
+        if (createAircraftDto == null)
+        {
+            throw new ArgumentNullException(nameof(createAircraftDto), "Aircraft data cannot be null.");
+        }
+        if (string.IsNullOrWhiteSpace(createAircraftDto.Model) ||
+            string.IsNullOrWhiteSpace(createAircraftDto.RegistrationNumber))
+        {
+            throw new ArgumentException(
+                "Aircraft model and registration number cannot be empty.");
+        }
+
+        if (createAircraftDto.Capacity <= 0 ||
+            createAircraftDto.BusinessClassSeats < 0 ||
+            createAircraftDto.EconomyClassSeats < 0)
+        {
+            throw new ArgumentException(
+                "Aircraft capacity and seat counts must be positive.");
+        }
+
+        if (createAircraftDto.BusinessClassSeats + createAircraftDto.EconomyClassSeats > createAircraftDto.Capacity)
+        {
+            throw new ArgumentException(
+                "Total seats cannot exceed aircraft capacity.");
+        }
+
+        var existingAircraft =
+            await _genericRepository.FirstOrDefaultAsync(
+                a => a.RegistrationNumber == createAircraftDto.RegistrationNumber);
+
+        if (existingAircraft != null)
+        {
+            throw new InvalidOperationException(
+                "Aircraft with the same registration number already exists.");
+        }
+
+        var aircraft = new Aircraft
+        {
+            Model = createAircraftDto.Model,
+            RegistrationNumber = createAircraftDto.RegistrationNumber,
+            Capacity = createAircraftDto.Capacity,
+            BusinessClassSeats = createAircraftDto.BusinessClassSeats,
+            EconomyClassSeats = createAircraftDto.EconomyClassSeats,
+            Status = AircraftStatus.Active,
+            CreatedDate = DateTime.UtcNow
+        };
+
+        await _genericRepository.AddAsync(aircraft);
+        await _genericRepository.SaveChangesAsync();
+
+        return new AircraftResponseDto
+        {
+            Id = aircraft.Id,
             Model = aircraft.Model,
             RegistrationNumber = aircraft.RegistrationNumber,
             Capacity = aircraft.Capacity,
             BusinessClassSeats = aircraft.BusinessClassSeats,
             EconomyClassSeats = aircraft.EconomyClassSeats,
-            Status = aircraft.Status,
-            CreatedDate = existingAircraft.CreatedDate,
-            UpdatedDate = DateTime.UtcNow
+            Status = aircraft.Status
         };
-        await _genericRepository.UpdateAsync(updatedAircraft);
+    }
+    public async Task<AircraftResponseDto> UpdateAircraftAsync(
+    int id,
+    UpdateAircraftDto updateAircraftDto)
+    {
+        if (id <= 0)
+        {
+            throw new ArgumentException("Invalid aircraft ID.");
+        }
+        var existingAircraft = await _genericRepository.GetByIdAsync(id);
+        if (existingAircraft == null)
+        {
+            throw new KeyNotFoundException(
+                $"Aircraft with ID {id} not found.");
+        }
+        if (string.IsNullOrWhiteSpace(updateAircraftDto.Model))
+        {
+            throw new ArgumentException(
+                "Aircraft model cannot be empty.");
+        }
+        if (updateAircraftDto.Capacity <= 0 ||
+            updateAircraftDto.BusinessClassSeats < 0 ||
+            updateAircraftDto.EconomyClassSeats < 0)
+        {
+            throw new ArgumentException(
+                "Aircraft capacity and seat counts must be positive.");
+        }
+        if (updateAircraftDto.BusinessClassSeats + updateAircraftDto.EconomyClassSeats > updateAircraftDto.Capacity)
+        {
+            throw new ArgumentException(
+                "Total seats cannot exceed aircraft capacity.");
+        }
+        if (!Enum.IsDefined(typeof(AircraftStatus), updateAircraftDto.Status))
+        {
+            throw new ArgumentException("Invalid aircraft status.");
+        }
+        existingAircraft.Model = updateAircraftDto.Model;
+        existingAircraft.Capacity = updateAircraftDto.Capacity;
+        existingAircraft.BusinessClassSeats = updateAircraftDto.BusinessClassSeats;
+        existingAircraft.EconomyClassSeats = updateAircraftDto.EconomyClassSeats;
+        existingAircraft.Status = updateAircraftDto.Status;
+        existingAircraft.UpdatedDate = DateTime.UtcNow;
+
+        await _genericRepository.UpdateAsync(existingAircraft);
         await _genericRepository.SaveChangesAsync();
-        return updatedAircraft;
+
+        return new AircraftResponseDto
+        {
+            Id = existingAircraft.Id,
+            Model = existingAircraft.Model,
+            RegistrationNumber = existingAircraft.RegistrationNumber,
+            Capacity = existingAircraft.Capacity,
+            BusinessClassSeats = existingAircraft.BusinessClassSeats,
+            EconomyClassSeats = existingAircraft.EconomyClassSeats,
+            Status = existingAircraft.Status
+        };
     }
     public async Task DeleteAircraftAsync(int id)
     {
@@ -113,13 +181,23 @@ public class AircraftService : IAircraftService
         await _genericRepository.DeleteAsync(existingAircraft);
         await _genericRepository.SaveChangesAsync();
     }
-    public async Task<List<Aircraft>> GetAircraftsByStatusAsync(AircraftStatus status)
+    public async Task<List<AircraftResponseDto>> GetAircraftsByStatusAsync(AircraftStatus status)
     {
         if (!Enum.IsDefined(typeof(AircraftStatus), status))
         {
             throw new ArgumentException("Invalid aircraft status.");
         }
-        return await _genericRepository.GetAllFilteredAsync(a => a.Status == status);
+        var aircrafts = await _genericRepository.GetAllFilteredAsync(a => a.Status == status);
+        return aircrafts.Select(a => new AircraftResponseDto
+        {
+            Id = a.Id,
+            Model = a.Model,
+            RegistrationNumber = a.RegistrationNumber,
+            Capacity = a.Capacity,
+            BusinessClassSeats = a.BusinessClassSeats,
+            EconomyClassSeats = a.EconomyClassSeats,
+            Status = a.Status
+        }).ToList();
     }
     public async Task<bool> AircraftExistsAsync(int id)
     {

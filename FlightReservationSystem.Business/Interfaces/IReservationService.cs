@@ -1,22 +1,23 @@
-﻿using FlightReservationSystem.Entity.Enums;
+﻿using FlightReservationSystem.Business.Dtos.ReservationDtos;
+using FlightReservationSystem.Entity.Enums;
 using FlightReservationSystem.Entity.Models;
 
 namespace FlightReservationSystem.Business.Interfaces
 {
     public interface IReservationService
     {
-        Task<Reservation> CancelReservationAsync(int reservationId, string cancelReason);
-        Task<Reservation> ConfirmReservationAsync(int reservationId);
-        Task<Reservation> CreateReservationAsync(Reservation reservation);
+        Task<ReservationResponseDto> CancelReservationAsync(int reservationId, CancelReservationDto cancelReservationDto);
+        Task<ReservationResponseDto> ConfirmReservationAsync(int reservationId);
+        Task<ReservationResponseDto> CreateReservationAsync(ReservationResponseDto reservationResponseDto);
         Task DeleteReservationAsync(int id);
-        Task<Reservation> ExpireReservationAsync(int reservationId);
-        Task<List<Reservation>> GetAllReservationsAsync();
-        Task<Reservation> GetReservationByCodeAsync(string reservationCode);
-        Task<Reservation?> GetReservationByIdAsync(int id);
-        Task<List<Reservation>> GetReservationsByDateIntervalAsync(DateTime startDate, DateTime endDate);
-        Task<List<Reservation>> GetReservationsByFlightIdAsync(int flightId);
-        Task<List<Reservation>> GetReservationsByPassengerIdAsync(int passengerId);
-        Task<List<Reservation>> GetReservationsByStatusAsync(ReservationStatus status);
-        Task<Reservation> UpdateReservationAsync(Reservation reservation);
+        Task<ReservationResponseDto> ExpireReservationAsync(int reservationId);
+        Task<List<ReservationResponseDto>> GetAllReservationsAsync();
+        Task<ReservationResponseDto> GetReservationByCodeAsync(string reservationCode);
+        Task<ReservationResponseDto?> GetReservationByIdAsync(int id);
+        Task<List<ReservationSummaryDto>> GetReservationsByDateIntervalAsync(DateTime startDate, DateTime endDate);
+        Task<List<ReservationSummaryDto>> GetReservationsByFlightIdAsync(int flightId);
+        Task<List<ReservationSummaryDto>> GetReservationsByPassengerIdAsync(int passengerId);
+        Task<List<ReservationSummaryDto>> GetReservationsByStatusAsync(ReservationStatus status);
+        Task<ReservationResponseDto> UpdateReservationAsync(int id, CreateReservationDto updateReservationDto);
     }
 }
