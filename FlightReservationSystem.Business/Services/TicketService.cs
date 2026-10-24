@@ -1,4 +1,6 @@
-﻿using FlightReservationSystem.Business.Interfaces;
+﻿using AutoMapper;
+using FlightReservationSystem.Business.Dtos.TicketDtos;
+using FlightReservationSystem.Business.Interfaces;
 using FlightReservationSystem.DataAccess.Interfaces;
 using FlightReservationSystem.Entity;
 using FlightReservationSystem.Entity.Enums;
@@ -12,43 +14,52 @@ public class TicketService : ITicketService
     private readonly IGenericRepository<Reservation> _reservationRepository;
     private readonly IGenericRepository<Passenger> _passengerRepository;
     private readonly IGenericRepository<Flight> _flightRepository;
-    public TicketService(IGenericRepository<Ticket> genericRepository, IGenericRepository<Reservation> reservationRepository, IGenericRepository<Passenger> passengerRepository, IGenericRepository<Flight> flightRepository)
+    private readonly IGenericRepository<FlightPriceRule> _flightPriceRuleRepository;
+    private readonly IMapper _mapper;
+    public TicketService(IGenericRepository<Ticket> genericRepository, IGenericRepository<Reservation> reservationRepository, IGenericRepository<Passenger> passengerRepository, IGenericRepository<Flight> flightRepository, IGenericRepository<FlightPriceRule> flightPriceRuleRepository, IMapper mapper)
     {
         _genericRepository = genericRepository;
         _reservationRepository = reservationRepository;
         _passengerRepository = passengerRepository;
         _flightRepository = flightRepository;
+        _flightPriceRuleRepository = flightPriceRuleRepository;
+        _mapper = mapper;
     }
 
-    public async Task<List<Ticket>> GetAllTicketsAsync()
+    public async Task<List<TicketResponseDto>> GetAllTicketsAsync()
     {
-        return await _genericRepository.GetAllAsync();
+        var tickets = await _genericRepository.GetAllAsync();
+        return tickets.Select(t => _mapper.Map<TicketResponseDto>(t)).ToList();
     }
 
-    public async Task<Ticket> GetTicketByIdAsync(int id)
+    public async Task<TicketResponseDto> GetTicketByIdAsync(int id)
     {
+        if (id <= 0)
+        {
+            throw new ArgumentException("Invalid ticket ID.");
+        }
         var existingTicket = await _genericRepository.GetByIdAsync(id);
         if (existingTicket == null)
         {
             throw new KeyNotFoundException($"Ticket with ID {id} not found.");
         }
-        return existingTicket;
+        return _mapper.Map<TicketResponseDto>(existingTicket);
     }
 
-    public async Task<Ticket> BookTicketAsync(Ticket ticket)
+    public async Task<TicketResponseDto> BookTicketAsync(BookTicketDto bookTicketDto)
     {
-        var reservation = await _reservationRepository.GetByIdAsync(ticket.ReservationId);
-        if (reservation == null)
+        if (bookTicketDto.ReservationId <= 0)
         {
-            throw new KeyNotFoundException($"Reservation with ID {ticket.ReservationId} not found.");
+            throw new ArgumentException("Invalid reservation ID.");
         }
-        if (string.IsNullOrWhiteSpace(ticket.SeatNumber))
+        if (string.IsNullOrWhiteSpace(bookTicketDto.SeatNumber))
         {
             throw new ArgumentException("Seat number cannot be null or empty.");
         }
-        if (ticket.BasePrice <= 0)
+        var reservation = await _reservationRepository.GetByIdAsync(bookTicketDto.ReservationId);
+        if (reservation == null)
         {
-            throw new ArgumentException("Ticket price must be a positive value.");
+            throw new KeyNotFoundException($"Reservation with ID {bookTicketDto.ReservationId} not found.");
         }
         if (reservation.Status != ReservationStatus.Confirmed)
         {
@@ -68,19 +79,39 @@ public class TicketService : ITicketService
         {
             throw new InvalidOperationException("Cannot book ticket for a flight that has already departed.");
         }
-        if (await _genericRepository.AnyAsync(t => t.Reservation.FlightId == reservation.FlightId && t.SeatNumber == ticket.SeatNumber && t.Status != TicketStatus.Cancelled))
+        if (await _genericRepository.AnyAsync(t => t.Reservation.FlightId == reservation.FlightId && t.SeatNumber == bookTicketDto.SeatNumber && t.Status != TicketStatus.Cancelled))
         {
-            throw new InvalidOperationException($"Seat {ticket.SeatNumber} is already booked for this flight.");
+            throw new InvalidOperationException($"Seat {bookTicketDto.SeatNumber} is already booked for this flight.");
         }
+        var ticketPriceRule = (await _flightPriceRuleRepository.FindAsync(r => r.FlightId == reservation.FlightId && r.ClassType == bookTicketDto.ClassType)).FirstOrDefault();
+        if (ticketPriceRule == null)
+        {
+            throw new InvalidOperationException($"No price rule found for flight ID {reservation.FlightId} and class type {bookTicketDto.ClassType}.");
+        }
+        if (ticketPriceRule.AvailableSeatLimit <= 0)
+        {
+            throw new InvalidOperationException($"No available seats for flight ID {reservation.FlightId} and class type {bookTicketDto.ClassType}.");
+        }
+        var seatTaken = await _genericRepository.AnyAsync(t => t.Reservation.FlightId == reservation.FlightId && t.SeatNumber == bookTicketDto.SeatNumber && t.Status != TicketStatus.Cancelled);
+        if (seatTaken)
+        {
+            throw new InvalidOperationException($"Seat {bookTicketDto.SeatNumber} is already taken for flight ID {reservation.FlightId}.");
+        }
+        var ticket = _mapper.Map<Ticket>(bookTicketDto);
+        ticket.BasePrice = ticketPriceRule.BasePrice;
         ticket.Status = TicketStatus.Active;
-        ticket.FinalPrice = ticket.BasePrice;
+        ticket.FinalPrice = ticket.BasePrice * (1 - ticketPriceRule.DiscountPercentage / 100);
         ticket.CreatedDate = DateTime.UtcNow;
         await _genericRepository.AddAsync(ticket);
         await _genericRepository.SaveChangesAsync();
-        return ticket;
+        return _mapper.Map<TicketResponseDto>(ticket);
     }
-    public async Task<Ticket> CancelTicketAsync(int ticketId)
+    public async Task<TicketResponseDto> CancelTicketAsync(int ticketId, CancelTicketDto cancelTicketDto)
     {
+        if (ticketId <= 0)
+        {
+            throw new ArgumentException("Invalid ticket ID.");
+        }
         var existingTicket = await _genericRepository.GetByIdAsync(ticketId);
         if (existingTicket == null)
         {
@@ -97,10 +128,14 @@ public class TicketService : ITicketService
         existingTicket.Status = TicketStatus.Cancelled;
         await _genericRepository.UpdateAsync(existingTicket);
         await _genericRepository.SaveChangesAsync();
-        return existingTicket;
+        return _mapper.Map<TicketResponseDto>(existingTicket);
     }
-    public async Task<List<Ticket>> GetTicketsByReservationId(int reservationId)
+    public async Task<List<TicketResponseDto>> GetTicketsByReservationId(int reservationId)
     {
+        if (reservationId <= 0)
+        {
+            throw new ArgumentException("Reservation ID must be positive.");
+        }
         var reservation = await _reservationRepository.GetByIdAsync(reservationId);
         if (reservation == null)
         {
@@ -110,10 +145,14 @@ public class TicketService : ITicketService
         {
             throw new InvalidOperationException($"Cannot retrieve tickets for reservation with status {reservation.Status}.");
         }
-        return await _genericRepository.FindAsync(t => t.ReservationId == reservationId);
+        return _mapper.Map<List<TicketResponseDto>>(await _genericRepository.FindAsync(t => t.ReservationId == reservationId));
     }
-    public async Task<List<Ticket>> GetTicketsByFlightId(int flightId)
+    public async Task<List<TicketResponseDto>> GetTicketsByFlightId(int flightId)
     {
+        if (flightId <= 0)
+        {
+            throw new ArgumentException("Flight ID must be positive.");
+        }
         var flight = await _flightRepository.GetByIdAsync(flightId);
         if (flight == null)
         {
@@ -128,9 +167,9 @@ public class TicketService : ITicketService
         {
             throw new InvalidOperationException($"No tickets found for flight with ID {flightId}.");
         }
-        return tickets;
+        return _mapper.Map<List<TicketResponseDto>>(tickets);
     }
-    public async Task<List<Ticket>> GetTicketsByStatus(TicketStatus status)
+    public async Task<List<TicketResponseDto>> GetTicketsByStatus(TicketStatus status)
     {
         if (!Enum.IsDefined(typeof(TicketStatus), status))
         {
@@ -141,7 +180,8 @@ public class TicketService : ITicketService
         {
             throw new InvalidOperationException($"No tickets found with status {status}.");
         }
-        return tickets;
+        
+        return _mapper.Map<List<TicketResponseDto>>(tickets);
     }
 
     public async Task<bool> ValidateSeatAvailabilityAsync(int reservationId, string seatNumber)

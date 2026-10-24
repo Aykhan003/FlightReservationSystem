@@ -1,4 +1,5 @@
-﻿using FlightReservationSystem.Business.Dtos.AircraftDtos;
+﻿using AutoMapper;
+using FlightReservationSystem.Business.Dtos.AircraftDtos;
 using FlightReservationSystem.Business.Dtos.FlightDtos;
 using FlightReservationSystem.Business.Interfaces;
 using FlightReservationSystem.DataAccess.Interfaces;
@@ -11,24 +12,17 @@ public class AircraftService : IAircraftService
 {
     private readonly IGenericRepository<Aircraft> _genericRepository;
     private readonly IGenericRepository<Flight> _flightRepository;
-    public AircraftService(IGenericRepository<Aircraft> genericRepository, IGenericRepository<Flight> flightRepository)
+    private readonly IMapper _mapper;
+    public AircraftService(IGenericRepository<Aircraft> genericRepository, IGenericRepository<Flight> flightRepository, IMapper mapper)
     {
         _genericRepository = genericRepository;
         _flightRepository = flightRepository;
+        _mapper = mapper;
     }
     public async Task<List<AircraftResponseDto>> GetAllAircraftsAsync()
     {
         var aircrafts = await _genericRepository.GetAllAsync();
-        return aircrafts.Select(a => new AircraftResponseDto
-        {
-            Id = a.Id,
-            Model = a.Model,
-            RegistrationNumber = a.RegistrationNumber,
-            Capacity = a.Capacity,
-            BusinessClassSeats = a.BusinessClassSeats,
-            EconomyClassSeats = a.EconomyClassSeats,
-            Status = a.Status
-        }).ToList();
+        return _mapper.Map<List<AircraftResponseDto>>(aircrafts);
     }
     public async Task<AircraftResponseDto> GetAircraftByIdAsync(int id)
     {
@@ -41,16 +35,7 @@ public class AircraftService : IAircraftService
         {
             throw new KeyNotFoundException($"Aircraft with ID {id} not found.");
         }
-        return new AircraftResponseDto
-        {
-            Id = existingAircraft.Id,
-            Model = existingAircraft.Model,
-            RegistrationNumber = existingAircraft.RegistrationNumber,
-            Capacity = existingAircraft.Capacity,
-            BusinessClassSeats = existingAircraft.BusinessClassSeats,
-            EconomyClassSeats = existingAircraft.EconomyClassSeats,
-            Status = existingAircraft.Status
-        };
+        return _mapper.Map<AircraftResponseDto>(existingAircraft);
     }
     public async Task<AircraftResponseDto> CreateAircraftAsync(
     CreateAircraftDto createAircraftDto)
@@ -90,30 +75,12 @@ public class AircraftService : IAircraftService
                 "Aircraft with the same registration number already exists.");
         }
 
-        var aircraft = new Aircraft
-        {
-            Model = createAircraftDto.Model,
-            RegistrationNumber = createAircraftDto.RegistrationNumber,
-            Capacity = createAircraftDto.Capacity,
-            BusinessClassSeats = createAircraftDto.BusinessClassSeats,
-            EconomyClassSeats = createAircraftDto.EconomyClassSeats,
-            Status = AircraftStatus.Active,
-            CreatedDate = DateTime.UtcNow
-        };
+        var aircraft = _mapper.Map<Aircraft>(createAircraftDto);
 
         await _genericRepository.AddAsync(aircraft);
         await _genericRepository.SaveChangesAsync();
 
-        return new AircraftResponseDto
-        {
-            Id = aircraft.Id,
-            Model = aircraft.Model,
-            RegistrationNumber = aircraft.RegistrationNumber,
-            Capacity = aircraft.Capacity,
-            BusinessClassSeats = aircraft.BusinessClassSeats,
-            EconomyClassSeats = aircraft.EconomyClassSeats,
-            Status = aircraft.Status
-        };
+        return _mapper.Map<AircraftResponseDto>(aircraft);
     }
     public async Task<AircraftResponseDto> UpdateAircraftAsync(
     int id,
@@ -150,26 +117,12 @@ public class AircraftService : IAircraftService
         {
             throw new ArgumentException("Invalid aircraft status.");
         }
-        existingAircraft.Model = updateAircraftDto.Model;
-        existingAircraft.Capacity = updateAircraftDto.Capacity;
-        existingAircraft.BusinessClassSeats = updateAircraftDto.BusinessClassSeats;
-        existingAircraft.EconomyClassSeats = updateAircraftDto.EconomyClassSeats;
-        existingAircraft.Status = updateAircraftDto.Status;
-        existingAircraft.UpdatedDate = DateTime.UtcNow;
+        _mapper.Map(updateAircraftDto, existingAircraft);
 
         await _genericRepository.UpdateAsync(existingAircraft);
         await _genericRepository.SaveChangesAsync();
 
-        return new AircraftResponseDto
-        {
-            Id = existingAircraft.Id,
-            Model = existingAircraft.Model,
-            RegistrationNumber = existingAircraft.RegistrationNumber,
-            Capacity = existingAircraft.Capacity,
-            BusinessClassSeats = existingAircraft.BusinessClassSeats,
-            EconomyClassSeats = existingAircraft.EconomyClassSeats,
-            Status = existingAircraft.Status
-        };
+        return _mapper.Map<AircraftResponseDto>(existingAircraft);
     }
     public async Task DeleteAircraftAsync(int id)
     {
@@ -188,16 +141,7 @@ public class AircraftService : IAircraftService
             throw new ArgumentException("Invalid aircraft status.");
         }
         var aircrafts = await _genericRepository.GetAllFilteredAsync(a => a.Status == status);
-        return aircrafts.Select(a => new AircraftResponseDto
-        {
-            Id = a.Id,
-            Model = a.Model,
-            RegistrationNumber = a.RegistrationNumber,
-            Capacity = a.Capacity,
-            BusinessClassSeats = a.BusinessClassSeats,
-            EconomyClassSeats = a.EconomyClassSeats,
-            Status = a.Status
-        }).ToList();
+        return _mapper.Map<List<AircraftResponseDto>>(aircrafts);
     }
     public async Task<bool> AircraftExistsAsync(int id)
     {
@@ -230,15 +174,6 @@ public class AircraftService : IAircraftService
             f => f.AircraftId == aircraftId,
             includeProperties: "Aircraft,DepartureAirport,ArrivalAirport");
 
-        return flights.Select(f => new FlightResponseDto
-        {
-            Id = f.Id,
-            FlightNumber = f.FlightNumber,
-            AircraftModel = f.Aircraft.Model,
-            DepartureAirport = f.DepartureAirport.Name,
-            ArrivalAirport = f.ArrivalAirport.Name,
-            DepartureTime = f.DepartureTime,
-            ArrivalTime = f.ArrivalTime
-        }).ToList();
+        return _mapper.Map<List<FlightResponseDto>>(flights);
     }
 }

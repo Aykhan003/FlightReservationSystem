@@ -27,10 +27,14 @@ public class MapperProfile : Profile
             .ForMember(dest => dest.Id, opt => opt.Ignore())
             .ForMember(dest => dest.RegistrationNumber, opt => opt.Ignore())
             .ForMember(dest => dest.CreatedDate, opt => opt.Ignore())
-            .ForMember(dest => dest.UpdatedDate, opt => opt.Ignore());
+            .ForMember(dest => dest.UpdatedDate, opt => opt.Ignore())
+            .ForMember(dest => dest.Status, opt => opt.Ignore());
 
         CreateMap<UpdateFlightDto, Flight>();
-        CreateMap<Flight, FlightResponseDto>().ReverseMap();
+        CreateMap<Flight, FlightResponseDto>()
+            .ForMember(x => x.AircraftModel, o => o.MapFrom(s => s.Aircraft.Model))
+            .ForMember(x => x.DepartureAirport, o => o.MapFrom(s => s.DepartureAirport.Name))
+            .ForMember(x => x.ArrivalAirport, o => o.MapFrom(s => s.ArrivalAirport.Name));
         CreateMap<CreateFlightDto, Flight>();
         CreateMap<AvailableFlightResponseDto, Flight>().ReverseMap();
         CreateMap<FlightSearchDto, Flight>().ReverseMap();
@@ -46,7 +50,7 @@ public class MapperProfile : Profile
         CreateMap<CreateReservationDto, Reservation>();
         CreateMap<ReservationResponseDto, Reservation>().ReverseMap();
         CreateMap<ReservationSummaryDto, Reservation>().ReverseMap();
-        CreateMap<ReservationTicketRequestDto, Reservation>().ReverseMap();
+        CreateMap<ReservationTicketRequestDto, Ticket>();
         CreateMap<CancelReservationDto, Reservation>().ReverseMap();
 
         CreateMap<TicketResponseDto, Ticket>().ReverseMap();

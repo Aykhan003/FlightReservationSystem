@@ -1,4 +1,5 @@
-﻿using FlightReservationSystem.Business.Dtos.AirportDtos;
+﻿using AutoMapper;
+using FlightReservationSystem.Business.Dtos.AirportDtos;
 using FlightReservationSystem.Business.Interfaces;
 using FlightReservationSystem.DataAccess.Interfaces;
 using FlightReservationSystem.Entity.Models;
@@ -8,39 +9,31 @@ namespace FlightReservationSystem.Business.Services;
 public class AirportService : IAirportService
 {
     private readonly IGenericRepository<Airport> _genericRepository;
-    public AirportService(IGenericRepository<Airport> genericRepository)
+    private readonly IMapper _mapper;
+    public AirportService(IGenericRepository<Airport> genericRepository, IMapper mapper)
     {
         _genericRepository = genericRepository;
+        _mapper = mapper;
     }
 
     public async Task<List<AirportResponseDto>> GetAllAirportsAsync()
     {
         var airports = await _genericRepository.GetAllAsync();
-        return airports.Select(a => new AirportResponseDto
-        {
-            Id = a.Id,
-            Name = a.Name,
-            Code = a.Code,
-            City = a.City,
-            Country = a.Country
-        }).ToList();
+        return _mapper.Map<List<AirportResponseDto>>(airports);
     }
 
     public async Task<AirportResponseDto> GetAirportByIdAsync(int id)
     {
+        if (id <= 0)
+        {
+            throw new ArgumentException("Invalid airport ID.");
+        }
         var existingAirport = await _genericRepository.GetByIdAsync(id);
         if (existingAirport == null)
         {
             throw new KeyNotFoundException($"Airport with ID {id} not found.");
         }
-        return new AirportResponseDto
-        {
-            Id = existingAirport.Id,
-            Name = existingAirport.Name,
-            Code = existingAirport.Code,
-            City = existingAirport.City,
-            Country = existingAirport.Country
-        };
+        return _mapper.Map<AirportResponseDto>(existingAirport);
     }
 
     public async Task<AirportResponseDto> CreateAirportAsync(CreateAirportDto createAirportDto)
@@ -61,23 +54,10 @@ public class AirportService : IAirportService
         {
             throw new InvalidOperationException($"Airport with code {createAirportDto.Code} already exists.");
         }
-        var airport = new Airport
-        {
-            Name = createAirportDto.Name,
-            Code = createAirportDto.Code,
-            City = createAirportDto.City,
-            Country = createAirportDto.Country
-        };
+        var airport = _mapper.Map<Airport>(createAirportDto);
         await _genericRepository.AddAsync(airport);
         await _genericRepository.SaveChangesAsync();
-        return new AirportResponseDto
-        {
-            Id = airport.Id,
-            Name = airport.Name,
-            Code = airport.Code,
-            City = airport.City,
-            Country = airport.Country
-        };
+        return _mapper.Map<AirportResponseDto>(airport);
     }
 
     public async Task<AirportResponseDto> UpdateAirportAsync(int id, UpdateAirportDto updateAirportDto)
@@ -99,23 +79,18 @@ public class AirportService : IAirportService
         {
             throw new ArgumentException("Airport name, city, and country cannot be empty.");
         }
-        existingAirport.Name = updateAirportDto.Name; //automapper
-        existingAirport.City = updateAirportDto.City;
-        existingAirport.Country = updateAirportDto.Country;
+        _mapper.Map(updateAirportDto, existingAirport);
         await _genericRepository.UpdateAsync(existingAirport);
         await _genericRepository.SaveChangesAsync();
-        return new AirportResponseDto
-        {
-            Id = existingAirport.Id,
-            Name = existingAirport.Name,
-            Code = existingAirport.Code,
-            City = existingAirport.City,
-            Country = existingAirport.Country
-        };
+        return _mapper.Map<AirportResponseDto>(existingAirport);
     }
 
     public async Task DeleteAirportAsync(int id)
     {
+        if (id <= 0)
+        {
+            throw new ArgumentException("Invalid airport ID.");
+        }
         var existingAirport = await _genericRepository.GetByIdAsync(id);
         if (existingAirport == null)
         {
@@ -127,6 +102,10 @@ public class AirportService : IAirportService
 
     public async Task<bool> AirportExistsAsync(int id)
     {
+        if (id <= 0)
+        {
+            throw new ArgumentException("Invalid airport ID.");
+        }
         return await _genericRepository.ExistsAsync(id);
     }
 
@@ -137,14 +116,7 @@ public class AirportService : IAirportService
             throw new ArgumentException("Country cannot be empty.");
         }
         var airports = await _genericRepository.GetAllFilteredAsync(a => a.Country == country);
-        return airports.Select(a => new AirportResponseDto
-        {
-            Id = a.Id,
-            Name = a.Name,
-            Code = a.Code,
-            City = a.City,
-            Country = a.Country
-        }).ToList();
+        return _mapper.Map<List<AirportResponseDto>>(airports);
     }
 
     public async Task<List<AirportResponseDto>> GetAirportsByCityAsync(string city)
@@ -154,14 +126,7 @@ public class AirportService : IAirportService
             throw new ArgumentException("City cannot be empty.");
         }
         var airports = await _genericRepository.GetAllFilteredAsync(a => a.City == city);
-        return airports.Select(a => new AirportResponseDto
-        {
-            Id = a.Id,
-            Name = a.Name,
-            Code = a.Code,
-            City = a.City,
-            Country = a.Country
-        }).ToList();
+        return _mapper.Map<List<AirportResponseDto>>(airports);
     }
 
     public async Task<List<AirportResponseDto>> GetAirportsByCodeAsync(string code)
@@ -171,14 +136,7 @@ public class AirportService : IAirportService
             throw new ArgumentException("Code cannot be empty.");
         }
         var airports = await _genericRepository.GetAllFilteredAsync(a => a.Code == code);
-        return airports.Select(a => new AirportResponseDto
-        {
-            Id = a.Id,
-            Name = a.Name,
-            Code = a.Code,
-            City = a.City,
-            Country = a.Country
-        }).ToList();
+        return _mapper.Map<List<AirportResponseDto>>(airports);
     }
     public async Task<AirportResponseDto> SearchAirportsAsync(string searchTerm)
     {
@@ -199,13 +157,6 @@ public class AirportService : IAirportService
         {
             throw new ArgumentException("Search term cannot be empty.");
         }
-        return new AirportResponseDto
-        {
-            Id = airport.Id,
-            Name = airport.Name,
-            Code = airport.Code,
-            City = airport.City,
-            Country = airport.Country
-        };
+        return _mapper.Map<AirportResponseDto>(airport);
     }
 }

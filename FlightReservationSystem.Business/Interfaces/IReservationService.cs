@@ -8,7 +8,7 @@ namespace FlightReservationSystem.Business.Interfaces
     {
         Task<ReservationResponseDto> CancelReservationAsync(int reservationId, CancelReservationDto cancelReservationDto);
         Task<ReservationResponseDto> ConfirmReservationAsync(int reservationId);
-        Task<ReservationResponseDto> CreateReservationAsync(ReservationResponseDto reservationResponseDto);
+        Task<ReservationResponseDto> CreateReservationAsync(CreateReservationDto createReservationDto);
         Task DeleteReservationAsync(int id);
         Task<ReservationResponseDto> ExpireReservationAsync(int reservationId);
         Task<List<ReservationResponseDto>> GetAllReservationsAsync();

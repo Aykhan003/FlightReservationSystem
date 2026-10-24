@@ -26,14 +26,7 @@ public class PassengerService : IPassengerService
     public async Task<List<PassengerResponseDto>> GetAllPassengersAsync()
     {
         var passengers = await _genericRepository.GetAllAsync();
-        return passengers.Select(p => new PassengerResponseDto
-        {
-            Id = p.Id,
-            FullName = p.FullName,
-            PassportNumber = p.PassportNumber,
-            Email = p.Email,
-            DateOfBirth = p.DateOfBirth
-        }).ToList();
+        return _mapper.Map<List<PassengerResponseDto>>(passengers);
     }
 
     public async Task<PassengerResponseDto> GetPassengerByIdAsync(int id)
@@ -47,14 +40,7 @@ public class PassengerService : IPassengerService
         {
             throw new KeyNotFoundException($"Passenger with ID {id} not found.");
         }
-        return new PassengerResponseDto
-        {
-            Id = existingPassenger.Id,
-            FullName = existingPassenger.FullName,
-            PassportNumber = existingPassenger.PassportNumber,
-            Email = existingPassenger.Email,
-            DateOfBirth = existingPassenger.DateOfBirth
-        };
+        return _mapper.Map<PassengerResponseDto>(existingPassenger);
     }
 
     public async Task<PassengerResponseDto> CreatePassengerAsync(CreatePassengerDto createPassengerDto)
@@ -83,23 +69,10 @@ public class PassengerService : IPassengerService
         {
             throw new InvalidOperationException($"Passenger with email {createPassengerDto.Email} already exists.");
         }
-        var passenger = new Passenger
-        {
-            FullName = createPassengerDto.FullName,
-            PassportNumber = createPassengerDto.PassportNumber,
-            Email = createPassengerDto.Email,
-            DateOfBirth = createPassengerDto.DateOfBirth
-        };
+        var passenger = _mapper.Map<Passenger>(createPassengerDto);
         await _genericRepository.AddAsync(passenger);
         await _genericRepository.SaveChangesAsync();
-        return new PassengerResponseDto
-        {
-            Id = passenger.Id,
-            FullName = passenger.FullName,
-            PassportNumber = passenger.PassportNumber,
-            Email = passenger.Email,
-            DateOfBirth = passenger.DateOfBirth
-        };
+        return _mapper.Map<PassengerResponseDto>(passenger);
     }
     public async Task<PassengerResponseDto> UpdatePassengerAsync(int id,UpdatePassengerDto updatePassengerDto)
     {
@@ -136,18 +109,10 @@ public class PassengerService : IPassengerService
         {
             throw new InvalidOperationException("Passenger date of birth cannot be changed.");
         }
-        existingPassenger.FullName = updatePassengerDto.FullName;
-        existingPassenger.Email = updatePassengerDto.Email;
+        _mapper.Map(updatePassengerDto, existingPassenger);
         await _genericRepository.UpdateAsync(existingPassenger);
         await _genericRepository.SaveChangesAsync();
-        return new PassengerResponseDto
-        {
-            Id = existingPassenger.Id,
-            FullName = existingPassenger.FullName,
-            PassportNumber = existingPassenger.PassportNumber,
-            Email = existingPassenger.Email,
-            DateOfBirth = existingPassenger.DateOfBirth
-        };
+        return _mapper.Map<PassengerResponseDto>(existingPassenger);
     }
     public async Task DeletePassengerAsync(int id)
     {
@@ -171,14 +136,7 @@ public class PassengerService : IPassengerService
         {
             throw new KeyNotFoundException($"Passenger with passport number {passportNumber} not found.");
         }
-        return new PassengerResponseDto
-        {
-            Id = passenger.Id,
-            FullName = passenger.FullName,
-            PassportNumber = passenger.PassportNumber,
-            Email = passenger.Email,
-            DateOfBirth = passenger.DateOfBirth
-        };
+        return _mapper.Map<PassengerResponseDto>(passenger);
     }
 
     public async Task<List<ReservationResponseDto>> GetPassengerReservationsAsync(int passengerId)
@@ -197,17 +155,7 @@ public class PassengerService : IPassengerService
         {
             throw new KeyNotFoundException($"No reservations found for passenger with ID {passengerId}.");
         }
-        return reservations.Select(r => new ReservationResponseDto
-        {
-            Id = r.Id,
-            ReservationCode = r.ReservationCode,
-            PassengerName = r.Passenger.FullName,
-            FlightNumber = r.Flight.FlightNumber,
-            ReservationDate = r.ReservationDate,
-            TotalPrice = r.TotalPrice,
-            Status = r.Status,
-            Tickets = r.Tickets
-        }).ToList();
+        return _mapper.Map<List<ReservationResponseDto>>(reservations);
     }
 
     public async Task<List<TicketResponseDto>> GetPassengerTicketsAsync(int passengerId)

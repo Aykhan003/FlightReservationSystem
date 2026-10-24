@@ -99,9 +99,7 @@ public class FlightPriceRuleService : IFlightPriceRuleService
         {
             throw new ArgumentException("Discount percentage must be between 0 and 100.");
         }
-        existingRule.BasePrice = updateFlightPriceRuleDto.BasePrice;
-        existingRule.AvailableSeatLimit = updateFlightPriceRuleDto.AvailableSeatLimit;
-        existingRule.DiscountPercentage = updateFlightPriceRuleDto.DiscountPercentage;
+        _mapper.Map(updateFlightPriceRuleDto, existingRule);
         await _flightPriceRuleRepository.UpdateAsync(existingRule);
         await _flightPriceRuleRepository.SaveChangesAsync();
         return _mapper.Map<FlightPriceRuleResponseDto>(existingRule);
