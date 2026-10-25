@@ -18,7 +18,7 @@ namespace FlightReservationSystem.Business.Interfaces
         Task<List<FlightResponseDto>> GetFlightsByDateIntervalAsync(DateTime startDate, DateTime endDate);
         Task<List<FlightResponseDto>> GetFlightsByStatus(FlightStatus status);
         Task<List<FlightResponseDto>> GetFlightsByStatusAsync(FlightStatus status);
-        Task<AvailableFlightResponseDto> SearchFlights(FlightSearchDto searchDto);
+        Task<List<AvailableFlightResponseDto>> SearchFlights(FlightSearchDto searchDto);
         Task<FlightResponseDto> UpdateFlightAsync(int id, UpdateFlightDto updateFlightDto);
     }
 }

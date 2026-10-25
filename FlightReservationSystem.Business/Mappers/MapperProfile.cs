@@ -27,8 +27,7 @@ public class MapperProfile : Profile
             .ForMember(dest => dest.Id, opt => opt.Ignore())
             .ForMember(dest => dest.RegistrationNumber, opt => opt.Ignore())
             .ForMember(dest => dest.CreatedDate, opt => opt.Ignore())
-            .ForMember(dest => dest.UpdatedDate, opt => opt.Ignore())
-            .ForMember(dest => dest.Status, opt => opt.Ignore());
+            .ForMember(dest => dest.UpdatedDate, opt => opt.Ignore());
 
         CreateMap<UpdateFlightDto, Flight>();
         CreateMap<Flight, FlightResponseDto>()
@@ -36,7 +35,13 @@ public class MapperProfile : Profile
             .ForMember(x => x.DepartureAirport, o => o.MapFrom(s => s.DepartureAirport.Name))
             .ForMember(x => x.ArrivalAirport, o => o.MapFrom(s => s.ArrivalAirport.Name));
         CreateMap<CreateFlightDto, Flight>();
-        CreateMap<AvailableFlightResponseDto, Flight>().ReverseMap();
+        CreateMap<Flight, AvailableFlightResponseDto>()
+            .ForMember(x => x.FlightId, o => o.MapFrom(s => s.Id))
+            .ForMember(x => x.DepartureAirport, o => o.MapFrom(s => s.DepartureAirport.Name))
+            .ForMember(x => x.ArrivalAirport, o => o.MapFrom(s => s.ArrivalAirport.Name))
+            .ForMember(x => x.AvailableBusinessClassSeats, o => o.Ignore())
+            .ForMember(x => x.AvailableEconomyClassSeats, o => o.Ignore())
+            .ForMember(x => x.MinimumPrice, o => o.Ignore());
         CreateMap<FlightSearchDto, Flight>().ReverseMap();
 
         CreateMap<CreateFlightPriceRuleDto, FlightPriceRule>();
@@ -47,13 +52,22 @@ public class MapperProfile : Profile
         CreateMap<UpdatePassengerDto, Passenger>();
         CreateMap<Passenger, PassengerResponseDto>().ReverseMap();
 
-        CreateMap<CreateReservationDto, Reservation>();
-        CreateMap<ReservationResponseDto, Reservation>().ReverseMap();
-        CreateMap<ReservationSummaryDto, Reservation>().ReverseMap();
+        // Tickets are created manually in ReservationService (with prices and seat checks),
+        // so AutoMapper must not copy them from the request.
+        CreateMap<CreateReservationDto, Reservation>()
+            .ForMember(x => x.Tickets, o => o.Ignore());
+        CreateMap<Reservation, ReservationResponseDto>()
+            .ForMember(x => x.PassengerName, o => o.MapFrom(s => s.Passenger.FullName))
+            .ForMember(x => x.FlightNumber, o => o.MapFrom(s => s.Flight.FlightNumber));
+        CreateMap<Reservation, ReservationSummaryDto>()
+            .ForMember(x => x.PassengerName, o => o.MapFrom(s => s.Passenger.FullName))
+            .ForMember(x => x.FlightNumber, o => o.MapFrom(s => s.Flight.FlightNumber));
         CreateMap<ReservationTicketRequestDto, Ticket>();
         CreateMap<CancelReservationDto, Reservation>().ReverseMap();
 
-        CreateMap<TicketResponseDto, Ticket>().ReverseMap();
+        CreateMap<TicketResponseDto, Ticket>();
+        CreateMap<Ticket, TicketResponseDto>()
+            .ForMember(x => x.FlightNumber, o => o.MapFrom(s => s.Reservation.Flight.FlightNumber));
         CreateMap<BookTicketDto, Ticket>().ReverseMap();
         CreateMap<CancelTicketDto, Ticket>().ReverseMap();
     }

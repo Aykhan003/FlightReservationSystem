@@ -29,6 +29,9 @@ public class Program
     private static FlightPriceRuleService _flightPriceRuleService = null!;
     private static ReportService _reportService = null!;
 
+    private static ServiceProvider _rootProvider = null!;
+    private static IServiceScope? _currentScope;
+
     public static async Task Main(string[] args)
     {
         var services = new ServiceCollection();
@@ -54,18 +57,7 @@ public class Program
         services.AddScoped<ReportService>();
 
         using var serviceProvider = services.BuildServiceProvider();
-        using var scope = serviceProvider.CreateScope();
-
-        var provider = scope.ServiceProvider;
-        
-        _aircraftService = provider.GetRequiredService<AircraftService>();
-        _airportService = provider.GetRequiredService<AirportService>();
-        _flightService = provider.GetRequiredService<FlightService>();
-        _passengerService = provider.GetRequiredService<PassengerService>();
-        _reservationService = provider.GetRequiredService<ReservationService>();
-        _ticketService = provider.GetRequiredService<TicketService>();
-        _flightPriceRuleService = provider.GetRequiredService<FlightPriceRuleService>();
-        _reportService = provider.GetRequiredService<ReportService>();
+        _rootProvider = serviceProvider;
 
         bool running = true;
 
@@ -130,6 +122,27 @@ public class Program
                 ShowError(ex);
             }
         }
+
+        _currentScope?.Dispose();
+    }
+
+    // Creates a fresh DI scope (and therefore a fresh DbContext) for each operation,
+    // so a failed SaveChanges or stale tracked data cannot affect the next operation.
+    private static void BeginNewScope()
+    {
+        _currentScope?.Dispose();
+        _currentScope = _rootProvider.CreateScope();
+
+        var provider = _currentScope.ServiceProvider;
+
+        _aircraftService = provider.GetRequiredService<AircraftService>();
+        _airportService = provider.GetRequiredService<AirportService>();
+        _flightService = provider.GetRequiredService<FlightService>();
+        _passengerService = provider.GetRequiredService<PassengerService>();
+        _reservationService = provider.GetRequiredService<ReservationService>();
+        _ticketService = provider.GetRequiredService<TicketService>();
+        _flightPriceRuleService = provider.GetRequiredService<FlightPriceRuleService>();
+        _reportService = provider.GetRequiredService<ReportService>();
     }
 
     // =========================================================
@@ -142,6 +155,7 @@ public class Program
 
         while (running)
         {
+            BeginNewScope();
             Console.Clear();
             PrintHeader("AIRCRAFT MANAGEMENT");
 
@@ -244,6 +258,7 @@ public class Program
 
         while (running)
         {
+            BeginNewScope();
             Console.Clear();
             PrintHeader("AIRPORT MANAGEMENT");
 
@@ -361,6 +376,7 @@ public class Program
 
         while (running)
         {
+            BeginNewScope();
             Console.Clear();
             PrintHeader("FLIGHT MANAGEMENT");
 
@@ -483,7 +499,7 @@ public class Program
                         };
 
                         var result = await _flightService.SearchFlights(dto);
-                        PrintObject(result);
+                        PrintList(result);
                         break;
                     }
 
@@ -519,6 +535,7 @@ public class Program
 
         while (running)
         {
+            BeginNewScope();
             Console.Clear();
             PrintHeader("PASSENGER MANAGEMENT");
 
@@ -629,6 +646,7 @@ public class Program
 
         while (running)
         {
+            BeginNewScope();
             Console.Clear();
             PrintHeader("RESERVATION MANAGEMENT");
 
@@ -792,6 +810,7 @@ public class Program
 
         while (running)
         {
+            BeginNewScope();
             Console.Clear();
             PrintHeader("TICKET MANAGEMENT");
 
@@ -914,6 +933,7 @@ public class Program
 
         while (running)
         {
+            BeginNewScope();
             Console.Clear();
             PrintHeader("FLIGHT PRICE RULE MANAGEMENT");
 
@@ -1014,6 +1034,7 @@ public class Program
 
         while (running)
         {
+            BeginNewScope();
             Console.Clear();
             PrintHeader("REPORTS");
 
@@ -1260,6 +1281,13 @@ public class Program
         Console.WriteLine();
         Console.WriteLine("Operation failed.");
         Console.WriteLine($"Reason: {ex.Message}");
+
+        var inner = ex.InnerException;
+        while (inner != null)
+        {
+            Console.WriteLine($"Details: {inner.Message}");
+            inner = inner.InnerException;
+        }
         Pause();
     }
 

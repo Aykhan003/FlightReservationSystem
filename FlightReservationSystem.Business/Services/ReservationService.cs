@@ -25,10 +25,22 @@ public class ReservationService : IReservationService
         _flightPriceRuleRepository = flightPriceRuleRepository;
         _mapper = mapper;
     }
+    private const string ReservationIncludes = "Passenger,Flight,Tickets";
+
+    private async Task<Reservation?> GetReservationWithDetailsAsync(int id)
+    {
+        return await _genericRepository.GetFirstOrDefaultAsync(r => r.Id == id, ReservationIncludes);
+    }
+
+    private static string GenerateReservationCode()
+    {
+        return "RSV" + Guid.NewGuid().ToString("N").Substring(0, 10).ToUpperInvariant();
+    }
+
     public async Task<List<ReservationResponseDto>> GetAllReservationsAsync()
     {
-        var reservations = await _genericRepository.GetAllAsync();
-        return await Task.FromResult(reservations.Select(r => _mapper.Map<ReservationResponseDto>(r)).ToList());
+        var reservations = await _genericRepository.GetAllFilteredAsync(includeProperties: ReservationIncludes);
+        return _mapper.Map<List<ReservationResponseDto>>(reservations);
     }
     public async Task<ReservationResponseDto?> GetReservationByIdAsync(int id)
     {
@@ -36,7 +48,7 @@ public class ReservationService : IReservationService
         {
             throw new ArgumentException("Invalid reservation ID.");
         }
-        var existingReservation = await _genericRepository.GetByIdAsync(id);
+        var existingReservation = await GetReservationWithDetailsAsync(id);
         if (existingReservation == null)
         {
             throw new KeyNotFoundException($"Reservation with ID {id} not found.");
@@ -60,7 +72,7 @@ public class ReservationService : IReservationService
             throw new InvalidOperationException("Reservations can only be created for scheduled flights.");
         }
 
-        if (flight.DepartureTime <= DateTime.UtcNow)
+        if (flight.DepartureTime <= DateTime.Now)
         {
             throw new InvalidOperationException("Cannot create a reservation for a flight that has already departed.");
         }
@@ -68,6 +80,12 @@ public class ReservationService : IReservationService
             throw new ArgumentException("At least one ticket is required.");
         var rules = await _flightPriceRuleRepository.FindAsync(r => r.FlightId == createReservationDto.FlightId);
         var reservation = _mapper.Map<Reservation>(createReservationDto);
+        reservation.ReservationCode = GenerateReservationCode();
+        reservation.ReservationDate = DateTime.Now;
+        reservation.CreatedDate = DateTime.Now;
+        reservation.Status = ReservationStatus.Pending;
+        reservation.Passenger = passenger;
+        reservation.Flight = flight;
 
         foreach (var item in createReservationDto.Tickets)
         {
@@ -85,13 +103,18 @@ public class ReservationService : IReservationService
             {
                 throw new InvalidOperationException( $"Seat {item.SeatNumber} is already booked.");
             }
+            if (reservation.Tickets.Any(t => t.SeatNumber == item.SeatNumber))
+            {
+                throw new InvalidOperationException($"Seat {item.SeatNumber} was entered more than once.");
+            }
             reservation.Tickets.Add(new Ticket
             {
                 SeatNumber = item.SeatNumber,
                 ClassType = item.ClassType,
                 BasePrice = rule.BasePrice,
                 FinalPrice = rule.BasePrice * (1 - rule.DiscountPercentage / 100m),
-                Status = TicketStatus.Active
+                Status = TicketStatus.Active,
+                CreatedDate = DateTime.Now
             });
         }
         reservation.TotalPrice = reservation.Tickets.Sum(t => t.FinalPrice);
@@ -138,9 +161,10 @@ public class ReservationService : IReservationService
             throw new ArgumentException("Flight ID and Passenger ID must be positive.");
         }
         _mapper.Map(updateReservationDto, existingReservation);
+        existingReservation.UpdatedDate = DateTime.Now;
         await _genericRepository.UpdateAsync(existingReservation);
         await _genericRepository.SaveChangesAsync();
-        return _mapper.Map<ReservationResponseDto>(existingReservation);
+        return _mapper.Map<ReservationResponseDto>(await GetReservationWithDetailsAsync(id));
     }
     public async Task DeleteReservationAsync(int id)
     {
@@ -162,7 +186,7 @@ public class ReservationService : IReservationService
         {
             throw new ArgumentException("Invalid flight ID.");
         }
-        var reservations = await _genericRepository.FindAsync(r => r.FlightId == flightId);
+        var reservations = await _genericRepository.GetAllFilteredAsync(r => r.FlightId == flightId, includeProperties: ReservationIncludes);
         if (reservations == null || reservations.Count == 0)
         {
             throw new KeyNotFoundException($"No reservations found for flight with ID {flightId}.");
@@ -175,7 +199,7 @@ public class ReservationService : IReservationService
         {
             throw new ArgumentException("Invalid passenger ID.");
         }
-        var reservations = await _genericRepository.FindAsync(r => r.PassengerId == passengerId);
+        var reservations = await _genericRepository.GetAllFilteredAsync(r => r.PassengerId == passengerId, includeProperties: ReservationIncludes);
         if (reservations == null || reservations.Count == 0)
         {
             throw new KeyNotFoundException($"No reservations found for passenger with ID {passengerId}.");
@@ -188,7 +212,7 @@ public class ReservationService : IReservationService
         {
             throw new ArgumentException("Invalid reservation status.");
         }
-        var reservations = await _genericRepository.FindAsync(r => r.Status == status);
+        var reservations = await _genericRepository.GetAllFilteredAsync(r => r.Status == status, includeProperties: ReservationIncludes);
         if (reservations == null || reservations.Count == 0)
         {
             throw new KeyNotFoundException($"No reservations found with status {status}.");
@@ -209,7 +233,7 @@ public class ReservationService : IReservationService
         {
             throw new ArgumentException("Start date and end date cannot be the same.");
         }
-        var reservations = await _genericRepository.FindAsync(r => r.ReservationDate >= startDate && r.ReservationDate <= endDate);
+        var reservations = await _genericRepository.GetAllFilteredAsync(r => r.ReservationDate >= startDate && r.ReservationDate <= endDate, includeProperties: ReservationIncludes);
         if (reservations == null || reservations.Count == 0)
         {
             throw new KeyNotFoundException($"No reservations found between {startDate} and {endDate}.");
@@ -223,7 +247,7 @@ public class ReservationService : IReservationService
         {
             throw new ArgumentException("Reservation code cannot be empty.");
         }
-        var reservation = await _genericRepository.FirstOrDefaultAsync(r => r.ReservationCode == reservationCode);
+        var reservation = await _genericRepository.GetFirstOrDefaultAsync(r => r.ReservationCode == reservationCode, ReservationIncludes);
         if (reservation == null)
         {
             throw new KeyNotFoundException($"Reservation with code {reservationCode} not found.");
@@ -236,7 +260,7 @@ public class ReservationService : IReservationService
         {
             throw new ArgumentException("Cancel reason cannot be empty.");
         }
-        var existingReservation = await _genericRepository.GetByIdAsync(reservationId);
+        var existingReservation = await GetReservationWithDetailsAsync(reservationId);
         if (existingReservation == null)
         {
             throw new KeyNotFoundException($"Reservation with ID {reservationId} not found.");
@@ -273,7 +297,7 @@ public class ReservationService : IReservationService
         {
             throw new ArgumentException("Invalid reservation ID.");
         }
-        var existingReservation = await _genericRepository.GetByIdAsync(reservationId);
+        var existingReservation = await GetReservationWithDetailsAsync(reservationId);
         if (existingReservation == null)
         {
             throw new KeyNotFoundException($"Reservation with ID {reservationId} not found.");
@@ -301,7 +325,7 @@ public class ReservationService : IReservationService
         {
             throw new ArgumentException("Invalid reservation ID.");
         }
-        var existingReservation = await _genericRepository.GetByIdAsync(reservationId);
+        var existingReservation = await GetReservationWithDetailsAsync(reservationId);
         if (existingReservation == null)
         {
             throw new KeyNotFoundException($"Reservation with ID {reservationId} not found.");

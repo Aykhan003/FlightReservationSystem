@@ -1,5 +1,6 @@
 ﻿using FlightReservationSystem.Entity;
 using FlightReservationSystem.Entity.Enums;
+using FlightReservationSystem.Business.Dtos.TicketDtos;
 
 namespace FlightReservationSystem.Business.Dtos.ReservationDtos;
 
@@ -12,6 +13,6 @@ public class ReservationResponseDto
     public DateTime ReservationDate { get; set; }
     public decimal TotalPrice { get; set; }
     public ReservationStatus Status { get; set; }
-    public List<Ticket> Tickets { get; set; } = new List<Ticket>();
+    public List<TicketResponseDto> Tickets { get; set; } = new List<TicketResponseDto>();
 
 }

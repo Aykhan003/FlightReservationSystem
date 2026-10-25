@@ -6,8 +6,8 @@ public class AvailableFlightResponseDto
 {
     public int FlightId { get; set; }
     public string FlightNumber { get; set; } = null!;
-    public Airport DepartureAirport { get; set; } = null!;
-    public Airport ArrivalAirport { get; set; } = null!;
+    public string? DepartureAirport { get; set; }
+    public string? ArrivalAirport { get; set; }
     public DateTime DepartureTime { get; set; }
     public DateTime ArrivalTime { get; set; }
     public int AvailableBusinessClassSeats { get; set; }
