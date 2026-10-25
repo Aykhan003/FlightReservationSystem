@@ -1,9 +1,4 @@
-﻿using FlightReservationSystem.DataAccess.Contexts;
-using FlightReservationSystem.DataAccess.Interfaces;
-using Microsoft.EntityFrameworkCore;
-using System.Linq.Expressions;
-
-namespace FlightReservationSystem.DataAccess.Repositories;
+﻿namespace FlightReservationSystem.DataAccess.Repositories;
 
 public class GenericRepository<T> : IGenericRepository<T> where T : class
 {

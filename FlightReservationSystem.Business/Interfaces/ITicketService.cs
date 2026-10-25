@@ -1,8 +1,4 @@
-﻿using FlightReservationSystem.Business.Dtos.TicketDtos;
-using FlightReservationSystem.Entity;
-using FlightReservationSystem.Entity.Enums;
-
-namespace FlightReservationSystem.Business.Interfaces
+﻿namespace FlightReservationSystem.Business.Interfaces
 {
     public interface ITicketService
     {

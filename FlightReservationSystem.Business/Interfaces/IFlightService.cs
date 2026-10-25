@@ -1,9 +1,4 @@
-﻿using FlightReservationSystem.Business.Dtos.FlightDtos;
-using FlightReservationSystem.Business.Dtos.ForAllDtos;
-using FlightReservationSystem.Entity.Enums;
-using FlightReservationSystem.Entity.Models;
-
-namespace FlightReservationSystem.Business.Interfaces
+﻿namespace FlightReservationSystem.Business.Interfaces
 {
     public interface IFlightService
     {

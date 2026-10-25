@@ -1,8 +1,4 @@
-﻿using FlightReservationSystem.Business.Dtos.AircraftDtos;
-using FlightReservationSystem.Business.Dtos.FlightDtos;
-using FlightReservationSystem.Entity.Enums;
-
-namespace FlightReservationSystem.Business.Interfaces
+﻿namespace FlightReservationSystem.Business.Interfaces
 {
     public interface IAircraftService
     {

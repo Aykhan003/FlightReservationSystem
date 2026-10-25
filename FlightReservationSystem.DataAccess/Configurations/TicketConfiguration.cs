@@ -1,8 +1,4 @@
-﻿using FlightReservationSystem.Entity;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Metadata.Builders;
-
-namespace FlightReservationSystem.DataAccess.Configurations;
+﻿namespace FlightReservationSystem.DataAccess.Configurations;
 
 public class TicketConfiguration : IEntityTypeConfiguration<Ticket>
 {

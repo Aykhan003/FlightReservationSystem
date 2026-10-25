@@ -1,8 +1,4 @@
-﻿using FlightReservationSystem.Entity;
-using FlightReservationSystem.Entity.Models;
-using Microsoft.EntityFrameworkCore;
-
-namespace FlightReservationSystem.DataAccess.Contexts;
+﻿namespace FlightReservationSystem.DataAccess.Contexts;
 
 public class FlightReservationSystemDbContext : DbContext
 {

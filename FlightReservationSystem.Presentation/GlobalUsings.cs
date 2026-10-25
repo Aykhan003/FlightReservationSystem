@@ -1,0 +1,17 @@
+﻿global using AutoMapper;
+global using FlightReservationSystem.Business.Dtos.AircraftDtos;
+global using FlightReservationSystem.Business.Dtos.AirportDtos;
+global using FlightReservationSystem.Business.Dtos.FlightDtos;
+global using FlightReservationSystem.Business.Dtos.FlightPriceRuleDtos;
+global using FlightReservationSystem.Business.Dtos.PassengerDtos;
+global using FlightReservationSystem.Business.Dtos.ReservationDtos;
+global using FlightReservationSystem.Business.Dtos.TicketDtos;
+global using FlightReservationSystem.Business.Interfaces;
+global using FlightReservationSystem.Business.Mappers;
+global using FlightReservationSystem.Business.Services;
+global using FlightReservationSystem.DataAccess.Contexts;
+global using FlightReservationSystem.DataAccess.Interfaces;
+global using FlightReservationSystem.DataAccess.Repositories;
+global using FlightReservationSystem.Entity.Enums;
+global using Microsoft.Extensions.DependencyInjection;
+global using System.Text.Json;

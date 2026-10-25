@@ -1,7 +1,4 @@
-﻿using FlightReservationSystem.Entity.Common;
-using FlightReservationSystem.Entity.Enums;
-
-namespace FlightReservationSystem.Entity.Models;
+﻿namespace FlightReservationSystem.Entity.Models;
 
 public class FlightPriceRule : AuditEntity
 {

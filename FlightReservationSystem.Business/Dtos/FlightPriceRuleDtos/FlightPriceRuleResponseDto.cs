@@ -1,6 +1,4 @@
-﻿using FlightReservationSystem.Entity.Enums;
-
-namespace FlightReservationSystem.Business.Dtos.FlightPriceRuleDtos;
+﻿namespace FlightReservationSystem.Business.Dtos.FlightPriceRuleDtos;
 
 public class FlightPriceRuleResponseDto
 {

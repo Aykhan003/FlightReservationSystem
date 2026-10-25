@@ -1,6 +1,4 @@
-﻿using FlightReservationSystem.Entity.Enums;
-
-namespace FlightReservationSystem.Business.Dtos.AircraftDtos;
+﻿namespace FlightReservationSystem.Business.Dtos.AircraftDtos;
 
 public class UpdateAircraftDto
 {

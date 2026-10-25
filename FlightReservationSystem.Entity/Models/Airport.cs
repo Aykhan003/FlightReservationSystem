@@ -1,6 +1,4 @@
-﻿using FlightReservationSystem.Entity.Common;
-
-namespace FlightReservationSystem.Entity.Models;
+﻿namespace FlightReservationSystem.Entity.Models;
 
 public class Airport : AuditEntity
 {

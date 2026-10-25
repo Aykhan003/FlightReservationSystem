@@ -1,8 +1,4 @@
-﻿using FlightReservationSystem.Entity.Common;
-using FlightReservationSystem.Entity.Enums;
-using FlightReservationSystem.Entity.Models;
-
-namespace FlightReservationSystem.Entity;
+﻿namespace FlightReservationSystem.Entity;
 
 public class Ticket : AuditEntity
 {

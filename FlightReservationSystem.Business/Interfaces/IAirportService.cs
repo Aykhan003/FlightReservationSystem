@@ -1,7 +1,4 @@
-﻿using FlightReservationSystem.Business.Dtos.AirportDtos;
-using FlightReservationSystem.Entity.Models;
-
-namespace FlightReservationSystem.Business.Interfaces
+﻿namespace FlightReservationSystem.Business.Interfaces
 {
     public interface IAirportService
     {

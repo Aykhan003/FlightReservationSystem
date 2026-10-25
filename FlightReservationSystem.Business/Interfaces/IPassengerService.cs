@@ -1,10 +1,4 @@
-﻿using FlightReservationSystem.Business.Dtos.PassengerDtos;
-using FlightReservationSystem.Business.Dtos.ReservationDtos;
-using FlightReservationSystem.Business.Dtos.TicketDtos;
-using FlightReservationSystem.Entity;
-using FlightReservationSystem.Entity.Models;
-
-namespace FlightReservationSystem.Business.Interfaces
+﻿namespace FlightReservationSystem.Business.Interfaces
 {
     public interface IPassengerService
     {

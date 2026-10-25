@@ -1,10 +1,4 @@
-﻿using AutoMapper;
-using FlightReservationSystem.Business.Dtos.AirportDtos;
-using FlightReservationSystem.Business.Interfaces;
-using FlightReservationSystem.DataAccess.Interfaces;
-using FlightReservationSystem.Entity.Models;
-
-namespace FlightReservationSystem.Business.Services;
+﻿namespace FlightReservationSystem.Business.Services;
 
 public class AirportService : IAirportService
 {

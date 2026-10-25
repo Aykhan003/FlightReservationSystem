@@ -1,6 +1,4 @@
-﻿using System.Linq.Expressions;
-
-namespace FlightReservationSystem.DataAccess.Interfaces;
+﻿namespace FlightReservationSystem.DataAccess.Interfaces;
 
 public interface IGenericRepository<T> where T : class
 {

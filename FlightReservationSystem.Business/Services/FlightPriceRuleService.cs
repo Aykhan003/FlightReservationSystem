@@ -1,10 +1,4 @@
-﻿using FlightReservationSystem.DataAccess.Interfaces;
-using FlightReservationSystem.Entity.Models;
-using FlightReservationSystem.Entity.Enums;
-using FlightReservationSystem.Business.Interfaces;
-using AutoMapper;
-using FlightReservationSystem.Business.Dtos.FlightPriceRuleDtos;
-namespace FlightReservationSystem.Business.Services;
+﻿namespace FlightReservationSystem.Business.Services;
 
 public class FlightPriceRuleService : IFlightPriceRuleService
 {

@@ -1,15 +1,4 @@
-﻿using AutoMapper;
-using FlightReservationSystem.Business.Dtos.AircraftDtos;
-using FlightReservationSystem.Business.Dtos.AirportDtos;
-using FlightReservationSystem.Business.Dtos.FlightDtos;
-using FlightReservationSystem.Business.Dtos.FlightPriceRuleDtos;
-using FlightReservationSystem.Business.Dtos.PassengerDtos;
-using FlightReservationSystem.Business.Dtos.ReservationDtos;
-using FlightReservationSystem.Business.Dtos.TicketDtos;
-using FlightReservationSystem.Entity;
-using FlightReservationSystem.Entity.Models;
-
-namespace FlightReservationSystem.Business.Mappers;
+﻿namespace FlightReservationSystem.Business.Mappers;
 
 public class MapperProfile : Profile
 {

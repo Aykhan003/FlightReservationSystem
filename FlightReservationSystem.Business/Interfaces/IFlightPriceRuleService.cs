@@ -1,7 +1,4 @@
-﻿using FlightReservationSystem.Business.Dtos.FlightPriceRuleDtos;
-using FlightReservationSystem.Entity.Models;
-
-namespace FlightReservationSystem.Business.Interfaces
+﻿namespace FlightReservationSystem.Business.Interfaces
 {
     public interface IFlightPriceRuleService
     {

@@ -1,8 +1,4 @@
-﻿using FlightReservationSystem.Entity;
-using FlightReservationSystem.Entity.Enums;
-using FlightReservationSystem.Business.Dtos.TicketDtos;
-
-namespace FlightReservationSystem.Business.Dtos.ReservationDtos;
+﻿namespace FlightReservationSystem.Business.Dtos.ReservationDtos;
 
 public class ReservationResponseDto
 {

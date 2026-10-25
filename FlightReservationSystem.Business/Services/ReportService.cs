@@ -1,13 +1,4 @@
-﻿
-using FlightReservationSystem.Business.Dtos.ForAllDtos;
-using FlightReservationSystem.Business.Interfaces;
-using FlightReservationSystem.DataAccess.Interfaces;
-using FlightReservationSystem.Entity;
-using FlightReservationSystem.Entity.Enums;
-using FlightReservationSystem.Entity.Models;
-using System.Linq.Expressions;
-
-namespace FlightReservationSystem.Business.Services;
+﻿namespace FlightReservationSystem.Business.Services;
 
 public class ReportService : IReportService
 {

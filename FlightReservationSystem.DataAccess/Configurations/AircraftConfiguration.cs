@@ -1,9 +1,4 @@
-﻿using FlightReservationSystem.DataAccess.Contexts;
-using FlightReservationSystem.Entity.Models;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Metadata.Builders;
-
-namespace FlightReservationSystem.DataAccess.Configurations;
+﻿namespace FlightReservationSystem.DataAccess.Configurations;
 
 public class AircraftConfiguration : IEntityTypeConfiguration<Aircraft>
 {
