@@ -10,10 +10,12 @@ namespace FlightReservationSystem.Business.Services;
 public class FlightService : IFlightService
 {
     private readonly IGenericRepository<Flight> _flightRepository;
+    private readonly IGenericRepository<Aircraft> _aircraftRepository;
     private readonly IMapper _mapper;
-    public FlightService(IGenericRepository<Flight> flightRepository, IMapper mapper)
+    public FlightService(IGenericRepository<Flight> flightRepository,IGenericRepository<Aircraft> aircraftRepository,IMapper mapper)
     {
         _flightRepository = flightRepository;
+        _aircraftRepository = aircraftRepository;
         _mapper = mapper;
     }
 
@@ -132,13 +134,23 @@ public class FlightService : IFlightService
         {
             throw new InvalidOperationException($"A flight with number {createFlightDto.FlightNumber} already exists.");
         }
-        if (await _flightRepository.AnyAsync(f => f.AircraftId == createFlightDto.AircraftId &&
-            ((createFlightDto.DepartureTime >= f.DepartureTime && createFlightDto.DepartureTime <= f.ArrivalTime) ||
-             (createFlightDto.ArrivalTime >= f.DepartureTime && createFlightDto.ArrivalTime <= f.ArrivalTime))))
+        if (await _flightRepository.AnyAsync(f => f.AircraftId == createFlightDto.AircraftId && f.Status != FlightStatus.Cancelled &&
+                 createFlightDto.DepartureTime < f.ArrivalTime &&
+                 createFlightDto.ArrivalTime > f.DepartureTime))
         {
-            throw new InvalidOperationException($"The aircraft with ID {createFlightDto.AircraftId} is already scheduled for another flight during the specified time.");
+            throw new InvalidOperationException(
+                "The aircraft is already scheduled for another flight during this time.");
         }
         var flight = _mapper.Map<Flight>(createFlightDto);
+        var aircraft = await _aircraftRepository.GetByIdAsync(createFlightDto.AircraftId);
+        if (aircraft == null)
+        {
+            throw new KeyNotFoundException($"Aircraft with ID {createFlightDto.AircraftId} not found.");
+        }
+        if (aircraft.Status == AircraftStatus.Maintenance)
+        {
+            throw new InvalidOperationException("Cannot schedule a flight for an aircraft that is under maintenance.");
+        }
         await _flightRepository.AddAsync(flight);
         await _flightRepository.SaveChangesAsync();
         return _mapper.Map<FlightResponseDto>(flight);
@@ -169,6 +181,22 @@ public class FlightService : IFlightService
         if (updateFlightDto.ArrivalTime < DateTime.UtcNow)
         {
             throw new InvalidOperationException("Arrival time cannot be in the past.");
+        }
+        if (await _flightRepository.AnyAsync(f =>f.Id != id &&f.AircraftId == updateFlightDto.AircraftId && f.Status != FlightStatus.Cancelled &&
+                 updateFlightDto.DepartureTime < f.ArrivalTime &&
+                 updateFlightDto.ArrivalTime > f.DepartureTime))
+        {
+            throw new InvalidOperationException(
+                "The aircraft is already scheduled for another flight during this time.");
+        }
+        var aircraft = await _aircraftRepository.GetByIdAsync(updateFlightDto.AircraftId);
+        if (aircraft == null)
+        {
+            throw new KeyNotFoundException($"Aircraft with ID {updateFlightDto.AircraftId} not found.");
+        }
+        if (aircraft.Status == AircraftStatus.Maintenance)
+        {
+            throw new InvalidOperationException("Cannot schedule a flight for an aircraft that is under maintenance.");
         }
         _mapper.Map(updateFlightDto, existingFlight);
         await _flightRepository.UpdateAsync(existingFlight);
@@ -310,13 +338,15 @@ public class FlightService : IFlightService
         {
             throw new InvalidOperationException("Cannot get available seats for a flight that has already departed.");
         }
-        var tickets = existingFlight.Reservations.Where(r => r.Status != ReservationStatus.Cancelled).SelectMany(r => r.Tickets).Where(t => t.Status == TicketStatus.Cancelled).ToList();
-        int availableBusinessSeats =
-        existingFlight.Aircraft.BusinessClassSeats -
-        tickets.Count(t => t.ClassType == ClassType.Business);
-        int availableEconomySeats =
-        existingFlight.Aircraft.EconomyClassSeats -
-        tickets.Count(t => t.ClassType == ClassType.Economy);
+        var tickets = existingFlight.Reservations
+            .Where(r => r.Status != ReservationStatus.Cancelled &&
+                        r.Status != ReservationStatus.Expired)
+            .SelectMany(r => r.Tickets)
+            .Where(t => t.Status != TicketStatus.Cancelled)
+            .ToList(); int availableBusinessSeats =
+        existingFlight.Aircraft.BusinessClassSeats - tickets.Count(t => t.ClassType == ClassType.Business);
+        int availableEconomySeats = 
+        existingFlight.Aircraft.EconomyClassSeats - tickets.Count(t => t.ClassType == ClassType.Economy);
         var prices = existingFlight.FlightPriceRules
        .Select(p => p.BasePrice * (1 - p.DiscountPercentage / 100m))
        .ToList();

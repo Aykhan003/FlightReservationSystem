@@ -55,6 +55,15 @@ public class ReservationService : IReservationService
             throw new KeyNotFoundException("Passenger not found.");
         if (flight == null)
             throw new KeyNotFoundException("Flight not found.");
+        if (flight.Status != FlightStatus.Scheduled)
+        {
+            throw new InvalidOperationException("Reservations can only be created for scheduled flights.");
+        }
+
+        if (flight.DepartureTime <= DateTime.UtcNow)
+        {
+            throw new InvalidOperationException("Cannot create a reservation for a flight that has already departed.");
+        }
         if (createReservationDto.Tickets == null || createReservationDto.Tickets.Count == 0)
             throw new ArgumentException("At least one ticket is required.");
         var rules = await _flightPriceRuleRepository.FindAsync(r => r.FlightId == createReservationDto.FlightId);
@@ -67,11 +76,15 @@ public class ReservationService : IReservationService
             var rule = rules.FirstOrDefault(r => r.ClassType == item.ClassType);
             if (rule == null)
                 throw new InvalidOperationException("Price rule not found.");
-            var booked = await _ticketRepository.FindAsync(
-                t => t.Reservation.FlightId == createReservationDto.FlightId &&
-                     t.SeatNumber == item.SeatNumber);
+            var booked = await _ticketRepository.FindAsync( t => t.Reservation.FlightId == createReservationDto.FlightId &&
+                t.SeatNumber == item.SeatNumber &&
+                t.Status != TicketStatus.Cancelled &&
+                t.Reservation.Status != ReservationStatus.Cancelled &&
+                t.Reservation.Status != ReservationStatus.Expired);
             if (booked.Any())
+            {
                 throw new InvalidOperationException( $"Seat {item.SeatNumber} is already booked.");
+            }
             reservation.Tickets.Add(new Ticket
             {
                 SeatNumber = item.SeatNumber,
@@ -103,13 +116,22 @@ public class ReservationService : IReservationService
         }
         var flight = await _flightRepository.GetByIdAsync(updateReservationDto.FlightId);
         var passenger = await _passengerRepository.GetByIdAsync(updateReservationDto.PassengerId);
-        if (await _flightRepository.AnyAsync(f => f.Id == updateReservationDto.FlightId))
+        if (updateReservationDto.FlightId <= 0 || updateReservationDto.PassengerId <= 0)
         {
-            throw new ArgumentException("Flight not found.");
+            throw new ArgumentException("Flight ID and Passenger ID must be positive.");
         }
-        if (await _passengerRepository.AnyAsync(p => p.Id == updateReservationDto.PassengerId))
+        if (flight == null)
         {
-            throw new ArgumentException("Passenger not found.");
+            throw new KeyNotFoundException("Flight not found.");
+        }
+        if (passenger == null)
+        {
+            throw new KeyNotFoundException("Passenger not found.");
+        }
+        if (flight.Status != FlightStatus.Scheduled)
+        {
+            throw new InvalidOperationException(
+                "Reservations can only be updated for scheduled flights.");
         }
         if (updateReservationDto.FlightId <= 0 || updateReservationDto.PassengerId <= 0)
         {

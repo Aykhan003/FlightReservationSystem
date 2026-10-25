@@ -75,13 +75,28 @@ public class TicketService : ITicketService
         {
             throw new KeyNotFoundException($"Flight with ID {reservation.FlightId} not found.");
         }
+        if (flight.Status != FlightStatus.Scheduled)
+        {
+            throw new InvalidOperationException("Tickets can only be booked for scheduled flights.");
+        }
         if (flight.DepartureTime <= DateTime.UtcNow)
         {
-            throw new InvalidOperationException("Cannot book ticket for a flight that has already departed.");
+            throw new InvalidOperationException(
+                "Cannot book ticket for a flight that has already departed.");
         }
-        if (await _genericRepository.AnyAsync(t => t.Reservation.FlightId == reservation.FlightId && t.SeatNumber == bookTicketDto.SeatNumber && t.Status != TicketStatus.Cancelled))
+        var booked = await _genericRepository.AnyAsync(t => t.Reservation.FlightId == reservation.FlightId && t.SeatNumber == bookTicketDto.SeatNumber &&
+            t.Status != TicketStatus.Cancelled &&
+            t.Reservation.Status != ReservationStatus.Cancelled &&
+            t.Reservation.Status != ReservationStatus.Expired);
+        if (booked)
         {
             throw new InvalidOperationException($"Seat {bookTicketDto.SeatNumber} is already booked for this flight.");
+        }
+        bool seatMatchesClass = await IsSeatInClassAsync(reservation.FlightId,bookTicketDto.SeatNumber,bookTicketDto.ClassType);
+        if (!seatMatchesClass)
+        {
+            throw new InvalidOperationException(
+                "The selected seat does not belong to the chosen ticket class.");
         }
         var ticketPriceRule = (await _flightPriceRuleRepository.FindAsync(r => r.FlightId == reservation.FlightId && r.ClassType == bookTicketDto.ClassType)).FirstOrDefault();
         if (ticketPriceRule == null)
@@ -91,11 +106,6 @@ public class TicketService : ITicketService
         if (ticketPriceRule.AvailableSeatLimit <= 0)
         {
             throw new InvalidOperationException($"No available seats for flight ID {reservation.FlightId} and class type {bookTicketDto.ClassType}.");
-        }
-        var seatTaken = await _genericRepository.AnyAsync(t => t.Reservation.FlightId == reservation.FlightId && t.SeatNumber == bookTicketDto.SeatNumber && t.Status != TicketStatus.Cancelled);
-        if (seatTaken)
-        {
-            throw new InvalidOperationException($"Seat {bookTicketDto.SeatNumber} is already taken for flight ID {reservation.FlightId}.");
         }
         var ticket = _mapper.Map<Ticket>(bookTicketDto);
         ticket.BasePrice = ticketPriceRule.BasePrice;
@@ -214,7 +224,10 @@ public class TicketService : ITicketService
         {
             throw new KeyNotFoundException($"Flight with ID {reservation.FlightId} not found.");
         }
-
+        if (flight.Status != FlightStatus.Scheduled)
+        {
+            throw new InvalidOperationException("Seats can only be checked for scheduled flights.");
+        }
         bool isSeatTaken = await _genericRepository.AnyAsync(t =>
             t.Reservation.FlightId == reservation.FlightId &&
             t.SeatNumber == seatNumber &&
@@ -222,5 +235,47 @@ public class TicketService : ITicketService
 
         return !isSeatTaken;
     }
-
+    private async Task<bool> IsSeatInClassAsync(int flightId, string seatNumber, ClassType classType)
+    {
+        var flight = await _flightRepository.GetByIdAsync(flightId);
+        if (flight == null)
+        {
+            throw new KeyNotFoundException("Flight not found.");
+        }
+        var aircraft = flight.Aircraft;
+        if (aircraft == null)
+        {
+            throw new InvalidOperationException("Aircraft information is not available.");
+        }
+        var parts = seatNumber.ToUpper().Trim();
+        if (parts.Length < 2)
+        {
+            return false;
+        }
+        var rowText = parts.Substring(0, parts.Length - 1);
+        var seatLetter = parts[parts.Length - 1];
+        if (!int.TryParse(rowText, out int rowNumber) || rowNumber <= 0)
+        {
+            return false;
+        }
+        if (seatLetter != 'A' && seatLetter != 'B' && seatLetter != 'C')
+        {
+            return false;
+        }
+        int businessRows = (int)Math.Ceiling(aircraft.BusinessClassSeats / 3.0);
+        int economyRows = (int)Math.Ceiling(aircraft.EconomyClassSeats / 3.0);
+        if (rowNumber > businessRows + economyRows)
+        {
+            return false;
+        }
+        if (classType == ClassType.Business)
+        {
+            return rowNumber <= businessRows;
+        }
+        if (classType == ClassType.Economy)
+        {
+            return rowNumber > businessRows;
+        }
+        return false;
+    }
 }

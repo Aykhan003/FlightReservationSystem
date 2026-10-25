@@ -31,18 +31,15 @@ namespace FlightReservationSystem.DataAccess.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<int>("BusinessClassSeats")
-                        .HasMaxLength(150)
                         .HasColumnType("int");
 
                     b.Property<int>("Capacity")
-                        .HasMaxLength(450)
                         .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedDate")
                         .HasColumnType("datetime2");
 
                     b.Property<int>("EconomyClassSeats")
-                        .HasMaxLength(300)
                         .HasColumnType("int");
 
                     b.Property<string>("Model")
@@ -82,7 +79,8 @@ namespace FlightReservationSystem.DataAccess.Migrations
 
                     b.Property<string>("Code")
                         .IsRequired()
-                        .HasColumnType("nvarchar(450)");
+                        .HasMaxLength(5)
+                        .HasColumnType("nvarchar(5)");
 
                     b.Property<string>("Country")
                         .IsRequired()

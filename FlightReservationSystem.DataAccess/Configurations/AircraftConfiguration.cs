@@ -13,9 +13,9 @@ public class AircraftConfiguration : IEntityTypeConfiguration<Aircraft>
         builder.Property(a => a.Model).IsRequired();
         builder.Property(a => a.RegistrationNumber).IsRequired();
         builder.HasIndex(a => a.RegistrationNumber).IsUnique();
-        builder.Property(a => a.Capacity).HasMaxLength(450).IsRequired();
-        builder.Property(a => a.BusinessClassSeats).HasMaxLength(150).IsRequired();
-        builder.Property(a => a.EconomyClassSeats).HasMaxLength(300).IsRequired();
+        builder.Property(a => a.Capacity).IsRequired();
+        builder.Property(a => a.BusinessClassSeats).IsRequired();
+        builder.Property(a => a.EconomyClassSeats).IsRequired();
         builder.Property(a => a.Status).IsRequired();
         builder.Property(a => a.CreatedDate).IsRequired();
         builder.Property(a => a.UpdatedDate);
