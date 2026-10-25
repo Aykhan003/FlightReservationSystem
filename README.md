@@ -1,80 +1,80 @@
 # Flight Reservation System
 
-Bir havayolu şirketinin uçaklarını, havalimanlarını, uçuşlarını, yolcularını, rezervasyonlarını ve biletlerini yöneten **C# konsol uygulaması**. Proje N-Tier mimariyle, Entity Framework Core ve SQL Server üzerinde geliştirilmiştir.
+Aviaşirkətin təyyarələrini, hava limanlarını, uçuşlarını, sərnişinlərini, rezervasiyalarını və biletlərini idarə edən **C# konsol tətbiqi**. Layihə N-Tier arxitekturası ilə, Entity Framework Core və SQL Server üzərində hazırlanıb.
 
-## Kullanılan teknolojiler
+## İstifadə olunan texnologiyalar
 
 - C# / .NET 10 Console Application
 - Entity Framework Core 10 (ORM) + SQL Server
 - EF Core Migrations
-- Fluent API entity konfigürasyonları
+- Fluent API entity konfiqurasiyaları
 - Generic Repository Pattern
-- DTO'lar ve AutoMapper
+- DTO-lar və AutoMapper
 - Dependency Injection (`Microsoft.Extensions.DependencyInjection`)
 - async / await, LINQ
-- Transaction (çok adımlı veritabanı işlemleri için)
+- Transaction (çoxaddımlı verilənlər bazası əməliyyatları üçün)
 
-## Mimari
+## Arxitektura
 
-| Katman | Proje | İçerik |
+| Qat | Layihə | Məzmun |
 |---|---|---|
-| Domain | `FlightReservationSystem.Entity` | Entity'ler (`Models`), enum'lar (`Enums`), ortak temel sınıflar (`Common`) |
-| Persistence | `FlightReservationSystem.DataAccess` | `DbContext`, Fluent API konfigürasyonları, Generic Repository (arayüz + implementasyon), migration'lar |
-| Application | `FlightReservationSystem.Business` | DTO'lar, servis arayüzleri ve implementasyonları, iş kuralları, AutoMapper profili |
-| Presentation | `FlightReservationSystem.Presentation` | Konsol menüsü, kullanıcı girdisi, sonuçların gösterilmesi, DI kurulumu |
+| Domain | `FlightReservationSystem.Entity` | Entity-lər (`Models`), enum-lar (`Enums`), ortaq baza sinifləri (`Common`) |
+| Persistence | `FlightReservationSystem.DataAccess` | `DbContext`, Fluent API konfiqurasiyaları, Generic Repository (interfeys + implementasiya), migration-lar |
+| Application | `FlightReservationSystem.Business` | DTO-lar, servis interfeysləri və implementasiyaları, biznes qaydaları, AutoMapper profili |
+| Presentation | `FlightReservationSystem.Presentation` | Konsol menyusu, istifadəçidən məlumatın alınması, nəticələrin göstərilməsi, DI qurulması |
 
-Konsol katmanı repository'leri doğrudan çağırmaz; tüm veritabanı işlemleri servis katmanı üzerinden yapılır. Servisler DI ile arayüzleri üzerinden (`IFlightService` vb.) kullanılır ve her menü işlemi için yeni bir DI scope'u (yeni `DbContext`) açılır.
+Konsol qatı repository-ləri birbaşa çağırmır; bütün verilənlər bazası əməliyyatları servis qatı vasitəsilə aparılır. Servislər DI ilə interfeysləri üzərindən (`IFlightService` və s.) istifadə olunur və hər menyu əməliyyatı üçün yeni DI scope (yeni `DbContext`) açılır.
 
-## Entity'ler
+## Entity-lər
 
 `Aircraft`, `Airport`, `Flight`, `Passenger`, `Reservation`, `Ticket`, `FlightPriceRule`
 
-Enum'lar: `AircraftStatus`, `FlightStatus`, `ReservationStatus`, `TicketStatus`, `ClassType`
+Enum-lar: `AircraftStatus`, `FlightStatus`, `ReservationStatus`, `TicketStatus`, `ClassType`
 
-Tüm entity'ler `CreatedDate` / `UpdatedDate` alanlarını içeren `AuditEntity` sınıfından türer.
+Bütün entity-lər `CreatedDate` / `UpdatedDate` sahələrini saxlayan `AuditEntity` sinfindən törəyir.
 
-## İş kuralları
+## Biznes qaydaları
 
-- Uçuşun varış zamanı kalkış zamanından sonra olmalıdır.
-- Aynı uçağa zamanı çakışan uçuşlar atanamaz.
-- Bakımda (`Maintenance`) olan uçağa yeni uçuş atanamaz.
-- Rezervasyon için yolcu ve uçuş mevcut olmalı; sadece `Scheduled` durumundaki ve henüz kalkmamış uçuşlara rezervasyon yapılabilir (iptal edilmiş uçuşa rezervasyon yapılamaz).
-- Koltuk seçilen bilet sınıfına uygun olmalıdır (aşağıdaki koltuk düzenine bakın).
-- Aynı uçuşta aynı koltuk iki aktif bilete verilemez. Bu kural hem serviste hem de **veritabanında** (`Tickets` tablosunda `FlightId + SeatNumber` üzerinde, iptal edilmemiş biletler için filtreli unique index) uygulanır.
-- İptal edilen biletin koltuğu yeniden satışa açılır.
-- Bilet fiyatı kullanıcıdan alınmaz; uçuşun fiyat kuralından (`BasePrice`, `DiscountPercentage`) sistem tarafından hesaplanır.
-- Bir sınıfta satılabilecek koltuk sayısı, uçağın o sınıftaki koltuk sayısı ile fiyat kuralındaki `AvailableSeatLimit` değerinden küçük olanıdır.
-- 24 saat içinde onaylanmayan veya uçuşu kalkmış `Pending` rezervasyonlar otomatik olarak `Expired` olur (ana menü her açıldığında kontrol edilir) ve biletleri iptal edilir.
-- Uçuş iptal edildiğinde bekleyen/onaylı rezervasyonları ve biletleri de iptal edilir.
-- Rezervasyon iptal edildiğinde biletleri de iptal edilir.
-- Bilet eklendiğinde/iptal edildiğinde rezervasyonun toplam fiyatı güncellenir.
-- Gelir ve satılan bilet raporları sadece onaylanmış (`Confirmed`) rezervasyonların iptal edilmemiş biletlerini sayar.
+- Uçuşun çatma vaxtı yola düşmə vaxtından sonra olmalıdır.
+- Eyni təyyarəyə vaxtları üst-üstə düşən uçuşlar təyin edilə bilməz.
+- Texniki baxışda (`Maintenance`) olan təyyarəyə yeni uçuş təyin edilə bilməz.
+- Rezervasiya üçün sərnişin və uçuş mövcud olmalıdır; yalnız `Scheduled` statusunda olan və hələ yola düşməmiş uçuşlara rezervasiya etmək olar (ləğv edilmiş uçuşa rezervasiya yaradılmır).
+- Oturacaq seçilən bilet sinfinə uyğun olmalıdır (aşağıdakı oturacaq düzümünə baxın).
+- Eyni uçuşda eyni oturacaq iki aktiv biletə verilə bilməz. Bu qayda həm servisdə, həm də **verilənlər bazasında** (`Tickets` cədvəlində `FlightId + SeatNumber` üzərində, ləğv edilməmiş biletlər üçün filtrli unique index) tətbiq olunur.
+- Ləğv edilən biletin oturacağı yenidən satışa açılır.
+- Bilet qiyməti istifadəçidən alınmır; uçuşun qiymət qaydasından (`BasePrice`, `DiscountPercentage`) sistem tərəfindən hesablanır.
+- Bir sinifdə satıla biləcək oturacaq sayı təyyarənin həmin sinifdəki oturacaq sayı ilə qiymət qaydasındakı `AvailableSeatLimit` dəyərindən kiçik olanıdır.
+- 24 saat ərzində təsdiqlənməyən və ya uçuşu artıq yola düşmüş `Pending` rezervasiyalar avtomatik olaraq `Expired` olur (əsas menyu hər açılanda yoxlanılır) və onların biletləri ləğv edilir.
+- Uçuş ləğv edildikdə gözləmədə olan/təsdiqlənmiş rezervasiyaları və biletləri də ləğv edilir.
+- Rezervasiya ləğv edildikdə onun biletləri də ləğv edilir.
+- Bilet əlavə edildikdə/ləğv edildikdə rezervasiyanın ümumi qiyməti yenilənir.
+- Gəlir və satılmış bilet hesabatları yalnız təsdiqlənmiş (`Confirmed`) rezervasiyaların ləğv edilməmiş biletlərini nəzərə alır.
 
-### Koltuk düzeni
+### Oturacaq düzümü
 
-Her sırada 3 koltuk vardır: `A`, `B`, `C`. Önce business sıraları, ardından economy sıraları gelir.
+Hər sırada 3 oturacaq var: `A`, `B`, `C`. Əvvəlcə business sıraları, sonra economy sıraları gəlir.
 
-Örnek: 6 business + 30 economy koltuklu bir uçakta `1A`–`2C` business, `3A`–`12C` economy koltuklardır.
+Nümunə: 6 business + 30 economy oturacaqlı təyyarədə `1A`–`2C` business, `3A`–`12C` economy oturacaqlarıdır.
 
-## Kurulum
+## Quraşdırma
 
-### Gereksinimler
+### Tələblər
 
 - .NET 10 SDK
-- SQL Server (LocalDB veya tam sürüm)
-- Visual Studio 2026 (veya `dotnet` CLI)
+- SQL Server (LocalDB və ya tam versiya)
+- Visual Studio 2026 (və ya `dotnet` CLI)
 
-### Bağlantı cümlesi
+### Bağlantı sətri (connection string)
 
-Bağlantı cümlesi `FlightReservationSystem.DataAccess/Contexts/FlightReservationSystemDbContext.cs` içindeki `OnConfiguring` metodundadır:
+Bağlantı sətri `FlightReservationSystem.DataAccess/Contexts/FlightReservationSystemDbContext.cs` faylındakı `OnConfiguring` metodundadır:
 
 ```
 Server=localhost;Database=FlightReservationSystemDb;Trusted_Connection=True;TrustServerCertificate=true;
 ```
 
-Kendi SQL Server'ınıza göre `Server` değerini değiştirin.
+Öz SQL Server-inizə uyğun olaraq `Server` dəyərini dəyişin.
 
-### Veritabanını oluşturma
+### Verilənlər bazasının yaradılması
 
 Visual Studio → **Package Manager Console** (Default project: `FlightReservationSystem.DataAccess`, Startup project: `FlightReservationSystem.Presentation`):
 
@@ -82,21 +82,21 @@ Visual Studio → **Package Manager Console** (Default project: `FlightReservati
 Update-Database
 ```
 
-veya CLI ile:
+və ya CLI ilə:
 
 ```
 dotnet ef database update --project FlightReservationSystem.DataAccess --startup-project FlightReservationSystem.Presentation
 ```
 
-### Çalıştırma
+### İşə salınma
 
-Startup project olarak `FlightReservationSystem.Presentation` seçin ve çalıştırın (F5), ya da:
+Startup project olaraq `FlightReservationSystem.Presentation` seçin və işə salın (F5), və ya:
 
 ```
 dotnet run --project FlightReservationSystem.Presentation
 ```
 
-## Konsol menüsü
+## Konsol menyusu
 
 ```
 1. Aircraft Management
@@ -110,14 +110,14 @@ dotnet run --project FlightReservationSystem.Presentation
 0. Exit
 ```
 
-Her bölümde ekleme, güncelleme, silme/iptal, listeleme ve ID'ye göre arama işlemleri bulunur. Ek olarak uçuş arama (rota, tarih, sınıf ve fiyat aralığı), boş koltuk kontrolü, sayfalı uçuş listesi, yolcunun rezervasyon/biletleri ve gelir raporları gibi işlemler vardır.
+Hər bölmədə əlavə etmə, yeniləmə, silmə/ləğv etmə, siyahılama və ID-yə görə axtarış əməliyyatları var. Bundan əlavə, uçuş axtarışı (marşrut, tarix, sinif və qiymət aralığı), boş oturacaq yoxlaması, səhifələnmiş uçuş siyahısı, sərnişinin rezervasiya/biletləri və gəlir hesabatları kimi əməliyyatlar da mövcuddur.
 
-### Örnek akış
+### Nümunə iş axını
 
-1. Havalimanı ve uçak ekleyin.
-2. Uçuş oluşturun.
-3. Uçuş için Economy ve Business fiyat kuralı ekleyin.
-4. Yolcu ekleyin.
-5. Rezervasyon oluşturun (koltuk + sınıf seçerek). Rezervasyon `Pending` durumunda başlar.
-6. Rezervasyonu onaylayın (`Confirm`). Onaylı rezervasyona sonradan bilet eklenebilir.
-7. Raporlar menüsünden geliri ve boş koltukları görüntüleyin.
+1. Hava limanı və təyyarə əlavə edin.
+2. Uçuş yaradın.
+3. Uçuş üçün Economy və Business qiymət qaydası əlavə edin.
+4. Sərnişin əlavə edin.
+5. Rezervasiya yaradın (oturacaq + sinif seçərək). Rezervasiya `Pending` statusu ilə başlayır.
+6. Rezervasiyanı təsdiqləyin (`Confirm`). Təsdiqlənmiş rezervasiyaya sonradan bilet əlavə etmək olar.
+7. Hesabatlar menyusundan gəliri və boş oturacaqları görün.
