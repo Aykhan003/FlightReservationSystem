@@ -120,4 +120,51 @@ public class GenericRepository<T> : IGenericRepository<T> where T : class
     {
         return await _context.SaveChangesAsync();
     }
+
+    public async Task<(List<T> Items, int TotalCount)> GetPagedAsync(int pageNumber, int pageSize, Expression<Func<T, bool>>? filter = null, Func<IQueryable<T>, IOrderedQueryable<T>>? orderBy = null, string includeProperties = "")
+    {
+        IQueryable<T> query = _dbSet;
+        if (filter != null)
+        {
+            query = query.Where(filter);
+        }
+        int totalCount = await query.CountAsync();
+        foreach (var includeProperty in includeProperties.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            query = query.Include(includeProperty);
+        }
+        if (orderBy != null)
+        {
+            query = orderBy(query);
+        }
+        var items = await query
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+        return (items, totalCount);
+    }
+
+    public async Task BeginTransactionAsync()
+    {
+        if (_context.Database.CurrentTransaction == null)
+        {
+            await _context.Database.BeginTransactionAsync();
+        }
+    }
+
+    public async Task CommitTransactionAsync()
+    {
+        if (_context.Database.CurrentTransaction != null)
+        {
+            await _context.Database.CommitTransactionAsync();
+        }
+    }
+
+    public async Task RollbackTransactionAsync()
+    {
+        if (_context.Database.CurrentTransaction != null)
+        {
+            await _context.Database.RollbackTransactionAsync();
+        }
+    }
 }

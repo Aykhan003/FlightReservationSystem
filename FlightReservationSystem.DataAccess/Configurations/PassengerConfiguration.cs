@@ -19,10 +19,5 @@ public class PassengerConfiguration : IEntityTypeConfiguration<Passenger>
         builder.Property(p => p.DateOfBirth).IsRequired();
         builder.Property(p => p.CreatedDate).IsRequired();
         builder.Property(p => p.UpdatedDate);
-
-        builder.HasMany(p => p.Reservations)
-               .WithOne(r => r.Passenger)
-               .HasForeignKey(r => r.PassengerId)
-               .OnDelete(DeleteBehavior.Restrict);
     }
 }

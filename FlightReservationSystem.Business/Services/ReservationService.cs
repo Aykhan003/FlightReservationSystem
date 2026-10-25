@@ -62,7 +62,7 @@ public class ReservationService : IReservationService
         if (createReservationDto.PassengerId <= 0 || createReservationDto.FlightId <= 0)
             throw new ArgumentException("Invalid passenger or flight ID.");
         var passenger = await _passengerRepository.GetByIdAsync(createReservationDto.PassengerId);
-        var flight = await _flightRepository.GetByIdAsync(createReservationDto.FlightId);
+        var flight = await _flightRepository.GetFirstOrDefaultAsync(f => f.Id == createReservationDto.FlightId, "Aircraft");
         if (passenger == null)
             throw new KeyNotFoundException("Passenger not found.");
         if (flight == null)
@@ -71,14 +71,16 @@ public class ReservationService : IReservationService
         {
             throw new InvalidOperationException("Reservations can only be created for scheduled flights.");
         }
-
         if (flight.DepartureTime <= DateTime.Now)
         {
             throw new InvalidOperationException("Cannot create a reservation for a flight that has already departed.");
         }
         if (createReservationDto.Tickets == null || createReservationDto.Tickets.Count == 0)
             throw new ArgumentException("At least one ticket is required.");
-        var rules = await _flightPriceRuleRepository.FindAsync(r => r.FlightId == createReservationDto.FlightId);
+
+        var rules = await _flightPriceRuleRepository.FindAsync(r => r.FlightId == flight.Id);
+        var activeTickets = await _ticketRepository.FindAsync(t => t.FlightId == flight.Id && t.Status != TicketStatus.Cancelled);
+
         var reservation = _mapper.Map<Reservation>(createReservationDto);
         reservation.ReservationCode = GenerateReservationCode();
         reservation.ReservationDate = DateTime.Now;
@@ -91,26 +93,40 @@ public class ReservationService : IReservationService
         {
             if (string.IsNullOrWhiteSpace(item.SeatNumber))
                 throw new ArgumentException("Seat number cannot be empty.");
+
+            var seatNumber = item.SeatNumber.Trim().ToUpper();
+
             var rule = rules.FirstOrDefault(r => r.ClassType == item.ClassType);
             if (rule == null)
-                throw new InvalidOperationException("Price rule not found.");
-            var booked = await _ticketRepository.FindAsync( t => t.Reservation.FlightId == createReservationDto.FlightId &&
-                t.SeatNumber == item.SeatNumber &&
-                t.Status != TicketStatus.Cancelled &&
-                t.Reservation.Status != ReservationStatus.Cancelled &&
-                t.Reservation.Status != ReservationStatus.Expired);
-            if (booked.Any())
+                throw new InvalidOperationException($"No price rule found for {item.ClassType} class on this flight.");
+
+            if (!IsSeatInClass(flight.Aircraft, seatNumber, item.ClassType))
             {
-                throw new InvalidOperationException( $"Seat {item.SeatNumber} is already booked.");
+                throw new InvalidOperationException($"Seat {seatNumber} does not belong to {item.ClassType} class.");
             }
-            if (reservation.Tickets.Any(t => t.SeatNumber == item.SeatNumber))
+            if (reservation.Tickets.Any(t => t.SeatNumber == seatNumber))
             {
-                throw new InvalidOperationException($"Seat {item.SeatNumber} was entered more than once.");
+                throw new InvalidOperationException($"Seat {seatNumber} was entered more than once.");
             }
+            if (activeTickets.Any(t => t.SeatNumber == seatNumber))
+            {
+                throw new InvalidOperationException($"Seat {seatNumber} is already booked.");
+            }
+
+            int capacity = GetClassCapacity(flight.Aircraft, item.ClassType, rule);
+            int alreadySold = activeTickets.Count(t => t.ClassType == item.ClassType);
+            int inThisReservation = reservation.Tickets.Count(t => t.ClassType == item.ClassType);
+            if (alreadySold + inThisReservation + 1 > capacity)
+            {
+                throw new InvalidOperationException($"No more {item.ClassType} seats are available on this flight.");
+            }
+
             reservation.Tickets.Add(new Ticket
             {
-                SeatNumber = item.SeatNumber,
+                FlightId = flight.Id,
+                SeatNumber = seatNumber,
                 ClassType = item.ClassType,
+                // Price is always calculated by the system from the flight's price rule.
                 BasePrice = rule.BasePrice,
                 FinalPrice = rule.BasePrice * (1 - rule.DiscountPercentage / 100m),
                 Status = TicketStatus.Active,
@@ -118,8 +134,19 @@ public class ReservationService : IReservationService
             });
         }
         reservation.TotalPrice = reservation.Tickets.Sum(t => t.FinalPrice);
-        await _genericRepository.AddAsync(reservation);
-        await _genericRepository.SaveChangesAsync();
+
+        await _genericRepository.BeginTransactionAsync();
+        try
+        {
+            await _genericRepository.AddAsync(reservation);
+            await _genericRepository.SaveChangesAsync();
+            await _genericRepository.CommitTransactionAsync();
+        }
+        catch
+        {
+            await _genericRepository.RollbackTransactionAsync();
+            throw;
+        }
         return _mapper.Map<ReservationResponseDto>(reservation);
     }
     public async Task<ReservationResponseDto> UpdateReservationAsync(int id, CreateReservationDto updateReservationDto)
@@ -159,6 +186,13 @@ public class ReservationService : IReservationService
         if (updateReservationDto.FlightId <= 0 || updateReservationDto.PassengerId <= 0)
         {
             throw new ArgumentException("Flight ID and Passenger ID must be positive.");
+        }
+        // Tickets are tied to the flight (seat + price), so a reservation that already has
+        // active tickets cannot be moved to another flight; cancel it and create a new one instead.
+        if (existingReservation.FlightId != updateReservationDto.FlightId &&
+            await _ticketRepository.AnyAsync(t => t.ReservationId == id && t.Status != TicketStatus.Cancelled))
+        {
+            throw new InvalidOperationException("A reservation with active tickets cannot be moved to another flight. Cancel it and create a new reservation.");
         }
         _mapper.Map(updateReservationDto, existingReservation);
         existingReservation.UpdatedDate = DateTime.Now;
@@ -256,7 +290,7 @@ public class ReservationService : IReservationService
     }
     public async Task<ReservationResponseDto> CancelReservationAsync(int reservationId, CancelReservationDto cancelReservationDto)
     {
-        if (cancelReservationDto == null || string.IsNullOrWhiteSpace(cancelReservationDto.CancelReason))
+        if (cancelReservationDto == null || string.IsNullOrWhiteSpace(cancelReservationDto.Reason))
         {
             throw new ArgumentException("Cancel reason cannot be empty.");
         }
@@ -286,9 +320,11 @@ public class ReservationService : IReservationService
             throw new InvalidOperationException($"Cannot cancel reservation with ID {reservationId} because the flight is departed.");
         }
         existingReservation.Status = ReservationStatus.Cancelled;
-        existingReservation.CancelReason = cancelReservationDto.CancelReason;
-        await _genericRepository.UpdateAsync(existingReservation);
-        await _genericRepository.SaveChangesAsync();
+        existingReservation.CancelReason = cancelReservationDto.Reason;
+        existingReservation.UpdatedDate = DateTime.Now;
+        // Cancelled reservation releases its seats so they can be sold again.
+        CancelActiveTickets(existingReservation);
+        await SaveInTransactionAsync();
         return _mapper.Map<ReservationResponseDto>(existingReservation);
     }
     public async Task<ReservationResponseDto> ConfirmReservationAsync(int reservationId)
@@ -314,7 +350,12 @@ public class ReservationService : IReservationService
         {
             throw new InvalidOperationException($"Cannot confirm reservation with ID {reservationId} because the flight is completed.");
         }
+        if (existingReservation.Status == ReservationStatus.Cancelled || existingReservation.Status == ReservationStatus.Expired)
+        {
+            throw new InvalidOperationException($"Reservation with ID {reservationId} is {existingReservation.Status} and cannot be confirmed.");
+        }
         existingReservation.Status = ReservationStatus.Confirmed;
+        existingReservation.UpdatedDate = DateTime.Now;
         await _genericRepository.UpdateAsync(existingReservation);
         await _genericRepository.SaveChangesAsync();
         return _mapper.Map<ReservationResponseDto>(existingReservation);
@@ -334,6 +375,10 @@ public class ReservationService : IReservationService
         {
             throw new InvalidOperationException($"Reservation with ID {reservationId} is already expired.");
         }
+        if (existingReservation.Status == ReservationStatus.Cancelled)
+        {
+            throw new InvalidOperationException($"Reservation with ID {reservationId} is cancelled and cannot be expired.");
+        }
         if (FlightStatus.Cancelled == (await _flightRepository.GetByIdAsync(existingReservation.FlightId)).Status)
         {
             throw new InvalidOperationException($"Cannot expire reservation with ID {reservationId} because the flight is cancelled.");
@@ -347,8 +392,107 @@ public class ReservationService : IReservationService
             throw new InvalidOperationException($"Cannot expire reservation with ID {reservationId} because the flight is boarding.");
         }
         existingReservation.Status = ReservationStatus.Expired;
-        await _genericRepository.UpdateAsync(existingReservation);
-        await _genericRepository.SaveChangesAsync();
+        existingReservation.UpdatedDate = DateTime.Now;
+        CancelActiveTickets(existingReservation);
+        await SaveInTransactionAsync();
         return _mapper.Map<ReservationResponseDto>(existingReservation);
+    }
+
+    // A pending reservation expires when it is not confirmed within PendingReservationLifetime
+    // or when its flight has already departed. Its tickets are cancelled so the seats are released.
+    public static readonly TimeSpan PendingReservationLifetime = TimeSpan.FromHours(24);
+
+    public async Task<int> ExpireOverdueReservationsAsync()
+    {
+        var now = DateTime.Now;
+        var deadline = now - PendingReservationLifetime;
+
+        var overdue = await _genericRepository.GetAllFilteredAsync(
+            r => r.Status == ReservationStatus.Pending &&
+                 (r.ReservationDate <= deadline || r.Flight.DepartureTime <= now),
+            includeProperties: ReservationIncludes);
+
+        if (overdue.Count == 0)
+        {
+            return 0;
+        }
+
+        foreach (var reservation in overdue)
+        {
+            reservation.Status = ReservationStatus.Expired;
+            reservation.UpdatedDate = now;
+            CancelActiveTickets(reservation);
+        }
+        await SaveInTransactionAsync();
+        return overdue.Count;
+    }
+
+    private static void CancelActiveTickets(Reservation reservation)
+    {
+        foreach (var ticket in reservation.Tickets.Where(t => t.Status == TicketStatus.Active))
+        {
+            ticket.Status = TicketStatus.Cancelled;
+            ticket.UpdatedDate = DateTime.Now;
+        }
+    }
+
+    private async Task SaveInTransactionAsync()
+    {
+        await _genericRepository.BeginTransactionAsync();
+        try
+        {
+            await _genericRepository.SaveChangesAsync();
+            await _genericRepository.CommitTransactionAsync();
+        }
+        catch
+        {
+            await _genericRepository.RollbackTransactionAsync();
+            throw;
+        }
+    }
+
+    // How many seats of a class can be sold on a flight: the aircraft's seats for that class,
+    // further limited by the price rule's AvailableSeatLimit.
+    private static int GetClassCapacity(Aircraft aircraft, ClassType classType, FlightPriceRule? rule)
+    {
+        int aircraftSeats = classType == ClassType.Business
+            ? aircraft.BusinessClassSeats
+            : aircraft.EconomyClassSeats;
+
+        return rule == null ? aircraftSeats : Math.Min(aircraftSeats, rule.AvailableSeatLimit);
+    }
+
+    // Seat layout: 3 seats per row (A, B, C). Business rows come first, economy rows after them.
+    private static bool IsSeatInClass(Aircraft aircraft, string seatNumber, ClassType classType)
+    {
+        if (aircraft == null)
+        {
+            throw new InvalidOperationException("Aircraft information is not available.");
+        }
+        if (seatNumber.Length < 2)
+        {
+            return false;
+        }
+        var rowText = seatNumber.Substring(0, seatNumber.Length - 1);
+        var seatLetter = seatNumber[seatNumber.Length - 1];
+        if (!int.TryParse(rowText, out int rowNumber) || rowNumber <= 0)
+        {
+            return false;
+        }
+        if (seatLetter != 'A' && seatLetter != 'B' && seatLetter != 'C')
+        {
+            return false;
+        }
+        int businessRows = (int)Math.Ceiling(aircraft.BusinessClassSeats / 3.0);
+        int economyRows = (int)Math.Ceiling(aircraft.EconomyClassSeats / 3.0);
+        if (rowNumber > businessRows + economyRows)
+        {
+            return false;
+        }
+        if (classType == ClassType.Business)
+        {
+            return rowNumber <= businessRows;
+        }
+        return rowNumber > businessRows;
     }
 }

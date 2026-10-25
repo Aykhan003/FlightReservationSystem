@@ -1,4 +1,5 @@
 ﻿using FlightReservationSystem.Business.Dtos.FlightDtos;
+using FlightReservationSystem.Business.Dtos.ForAllDtos;
 using FlightReservationSystem.Entity.Enums;
 using FlightReservationSystem.Entity.Models;
 
@@ -10,6 +11,7 @@ namespace FlightReservationSystem.Business.Interfaces
         Task<FlightResponseDto> CreateFlightAsync(CreateFlightDto createFlightDto);
         Task DeleteFlightAsync(int id);
         Task<List<FlightResponseDto>> GetAllFlightsAsync();
+        Task<PagedResultDto<FlightResponseDto>> GetFlightsPagedAsync(int pageNumber, int pageSize);
         Task<List<AvailableFlightResponseDto>> GetAvailableFlightsAsync(DateTime startDate, DateTime endDate);
         Task<List<AvailableFlightResponseDto>> GetAvailableSeatsAsync(int flightId);
         Task<FlightResponseDto> GetFlightByFlightNumberAsync(string flightNumber);

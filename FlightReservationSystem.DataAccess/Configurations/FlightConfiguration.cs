@@ -9,7 +9,7 @@ public class FlightConfiguration : IEntityTypeConfiguration<Flight>
     public void Configure(EntityTypeBuilder<Flight> builder)
     {
         builder.HasKey(f => f.Id);
-        builder.Property(f => f.FlightNumber).IsRequired();
+        builder.Property(f => f.FlightNumber).HasMaxLength(20).IsRequired();
         builder.HasIndex(f => f.FlightNumber).IsUnique();
         builder.Property(f => f.AircraftId).IsRequired();
         builder.Property(f => f.DepartureAirportId).IsRequired();
@@ -34,15 +34,5 @@ public class FlightConfiguration : IEntityTypeConfiguration<Flight>
                 .WithMany(a => a.ArrivalFlights)
                 .HasForeignKey(f => f.ArrivalAirportId)
                 .OnDelete(DeleteBehavior.Restrict);
-
-        builder.HasMany(f => f.Reservations)
-               .WithOne(r => r.Flight)
-               .HasForeignKey(r => r.FlightId)
-               .OnDelete(DeleteBehavior.Restrict);
-
-        builder.HasMany(f => f.FlightPriceRules)
-               .WithOne(fpr => fpr.Flight)
-               .HasForeignKey(fpr => fpr.FlightId)
-               .OnDelete(DeleteBehavior.Restrict);
     }
 }

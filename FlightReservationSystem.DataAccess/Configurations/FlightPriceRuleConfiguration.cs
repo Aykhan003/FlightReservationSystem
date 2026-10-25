@@ -10,9 +10,9 @@ public class FlightPriceRuleConfiguration : IEntityTypeConfiguration<FlightPrice
     {
         builder.HasKey(f => f.Id);
         builder.Property(f => f.FlightId).IsRequired();
-        builder.Property(f => f.BasePrice).IsRequired();
+        builder.Property(f => f.BasePrice).HasPrecision(18, 2).IsRequired();
         builder.Property(f => f.AvailableSeatLimit).IsRequired();
-        builder.Property(f => f.DiscountPercentage).IsRequired();
+        builder.Property(f => f.DiscountPercentage).HasPrecision(5, 2).IsRequired();
         builder.Property(f => f.ClassType).IsRequired();
         builder.Property(f => f.CreatedDate).IsRequired();
         builder.Property(f => f.UpdatedDate);

@@ -171,7 +171,7 @@ public class PassengerService : IPassengerService
         }
         var reservations = await _reservationRepository.GetAllFilteredAsync(r => r.PassengerId == passengerId);
         var reservationIds = reservations.Select(r => r.Id).ToList();
-        var tickets = await _ticketRepository.FindAsync(t => reservationIds.Contains(t.ReservationId));
+        var tickets = await _ticketRepository.GetAllFilteredAsync(t => reservationIds.Contains(t.ReservationId), includeProperties: "Reservation.Flight");
         if (tickets.Count == 0)
         {
             throw new KeyNotFoundException($"No tickets found for passenger with ID {passengerId}.");

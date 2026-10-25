@@ -39,8 +39,8 @@ public class MapperProfile : Profile
             .ForMember(x => x.FlightId, o => o.MapFrom(s => s.Id))
             .ForMember(x => x.DepartureAirport, o => o.MapFrom(s => s.DepartureAirport.Name))
             .ForMember(x => x.ArrivalAirport, o => o.MapFrom(s => s.ArrivalAirport.Name))
-            .ForMember(x => x.AvailableBusinessClassSeats, o => o.Ignore())
-            .ForMember(x => x.AvailableEconomyClassSeats, o => o.Ignore())
+            .ForMember(x => x.AvailableBusinessSeats, o => o.Ignore())
+            .ForMember(x => x.AvailableEconomySeats, o => o.Ignore())
             .ForMember(x => x.MinimumPrice, o => o.Ignore());
         CreateMap<FlightSearchDto, Flight>().ReverseMap();
 
@@ -63,12 +63,10 @@ public class MapperProfile : Profile
             .ForMember(x => x.PassengerName, o => o.MapFrom(s => s.Passenger.FullName))
             .ForMember(x => x.FlightNumber, o => o.MapFrom(s => s.Flight.FlightNumber));
         CreateMap<ReservationTicketRequestDto, Ticket>();
-        CreateMap<CancelReservationDto, Reservation>().ReverseMap();
 
         CreateMap<TicketResponseDto, Ticket>();
         CreateMap<Ticket, TicketResponseDto>()
             .ForMember(x => x.FlightNumber, o => o.MapFrom(s => s.Reservation.Flight.FlightNumber));
         CreateMap<BookTicketDto, Ticket>().ReverseMap();
-        CreateMap<CancelTicketDto, Ticket>().ReverseMap();
     }
 }

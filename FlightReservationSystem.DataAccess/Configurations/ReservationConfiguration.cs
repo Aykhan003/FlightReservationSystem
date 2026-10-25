@@ -16,7 +16,7 @@ public class ReservationConfiguration : IEntityTypeConfiguration<Reservation>
         builder.Property(r => r.ReservationDate).IsRequired();
         builder.Property(r => r.CancelReason).HasMaxLength(500);
         builder.Property(r => r.Status).IsRequired();
-        builder.Property(r => r.TotalPrice).IsRequired();
+        builder.Property(r => r.TotalPrice).HasPrecision(18, 2).IsRequired();
         builder.Property(r => r.CreatedDate).IsRequired();
         builder.Property(r => r.UpdatedDate);
 
@@ -29,10 +29,5 @@ public class ReservationConfiguration : IEntityTypeConfiguration<Reservation>
                .WithMany(f => f.Reservations)
                .HasForeignKey(r => r.FlightId)
                .OnDelete(DeleteBehavior.Restrict);
-
-        builder.HasMany(r => r.Tickets)
-                .WithOne(t => t.Reservation)
-                .HasForeignKey(t => t.ReservationId)
-                .OnDelete(DeleteBehavior.Cascade);
     }
 }

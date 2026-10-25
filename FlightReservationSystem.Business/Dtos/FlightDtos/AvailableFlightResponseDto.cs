@@ -1,6 +1,4 @@
-﻿using FlightReservationSystem.Entity.Models;
-
-namespace FlightReservationSystem.Business.Dtos.FlightDtos;
+﻿namespace FlightReservationSystem.Business.Dtos.FlightDtos;
 
 public class AvailableFlightResponseDto
 {
@@ -10,7 +8,7 @@ public class AvailableFlightResponseDto
     public string? ArrivalAirport { get; set; }
     public DateTime DepartureTime { get; set; }
     public DateTime ArrivalTime { get; set; }
-    public int AvailableBusinessClassSeats { get; set; }
-    public int AvailableEconomyClassSeats { get; set; }
+    public int AvailableBusinessSeats { get; set; }
+    public int AvailableEconomySeats { get; set; }
     public decimal MinimumPrice { get; set; }
 }

@@ -9,5 +9,5 @@ public class FlightSearchDto
     public DateTime DepartureDate { get; set; }
     public decimal? MinPrice { get; set; }
     public decimal? MaxPrice { get; set; }
-    public ClassType classType { get; set; }
+    public ClassType ClassType { get; set; }
 }

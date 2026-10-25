@@ -44,11 +44,13 @@ namespace FlightReservationSystem.DataAccess.Migrations
 
                     b.Property<string>("Model")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("RegistrationNumber")
                         .IsRequired()
-                        .HasColumnType("nvarchar(450)");
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<int>("Status")
                         .HasColumnType("int");
@@ -92,7 +94,8 @@ namespace FlightReservationSystem.DataAccess.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<DateTime?>("UpdatedDate")
                         .HasColumnType("datetime2");
@@ -133,7 +136,8 @@ namespace FlightReservationSystem.DataAccess.Migrations
 
                     b.Property<string>("FlightNumber")
                         .IsRequired()
-                        .HasColumnType("nvarchar(450)");
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<int>("Status")
                         .HasColumnType("int");
@@ -167,6 +171,7 @@ namespace FlightReservationSystem.DataAccess.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("BasePrice")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("ClassType")
@@ -176,7 +181,8 @@ namespace FlightReservationSystem.DataAccess.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<decimal>("DiscountPercentage")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
 
                     b.Property<int>("FlightId")
                         .HasColumnType("int");
@@ -275,6 +281,7 @@ namespace FlightReservationSystem.DataAccess.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("TotalPrice")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<DateTime?>("UpdatedDate")
@@ -301,6 +308,7 @@ namespace FlightReservationSystem.DataAccess.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<decimal>("BasePrice")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("ClassType")
@@ -310,7 +318,11 @@ namespace FlightReservationSystem.DataAccess.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<decimal>("FinalPrice")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("FlightId")
+                        .HasColumnType("int");
 
                     b.Property<int>("ReservationId")
                         .HasColumnType("int");
@@ -328,7 +340,13 @@ namespace FlightReservationSystem.DataAccess.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("FlightId");
+
                     b.HasIndex("ReservationId");
+
+                    b.HasIndex("FlightId", "SeatNumber")
+                        .IsUnique()
+                        .HasFilter("[Status] <> 2");
 
                     b.ToTable("Tickets");
                 });
@@ -392,11 +410,19 @@ namespace FlightReservationSystem.DataAccess.Migrations
 
             modelBuilder.Entity("FlightReservationSystem.Entity.Ticket", b =>
                 {
+                    b.HasOne("FlightReservationSystem.Entity.Models.Flight", "Flight")
+                        .WithMany()
+                        .HasForeignKey("FlightId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("FlightReservationSystem.Entity.Models.Reservation", "Reservation")
                         .WithMany("Tickets")
                         .HasForeignKey("ReservationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Flight");
 
                     b.Navigation("Reservation");
                 });

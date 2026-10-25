@@ -11,6 +11,7 @@ namespace FlightReservationSystem.Business.Interfaces
         Task<ReservationResponseDto> CreateReservationAsync(CreateReservationDto createReservationDto);
         Task DeleteReservationAsync(int id);
         Task<ReservationResponseDto> ExpireReservationAsync(int reservationId);
+        Task<int> ExpireOverdueReservationsAsync();
         Task<List<ReservationResponseDto>> GetAllReservationsAsync();
         Task<ReservationResponseDto> GetReservationByCodeAsync(string reservationCode);
         Task<ReservationResponseDto?> GetReservationByIdAsync(int id);

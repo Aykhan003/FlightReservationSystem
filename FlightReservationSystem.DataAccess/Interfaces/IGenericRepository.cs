@@ -19,4 +19,12 @@ public interface IGenericRepository<T> where T : class
     Task<int> CountAsync(Expression<Func<T, bool>> predicate=null);
     Task<int> SaveChangesAsync();
 
+    Task<(List<T> Items, int TotalCount)> GetPagedAsync(int pageNumber, int pageSize, Expression<Func<T, bool>>? filter = null, Func<IQueryable<T>, IOrderedQueryable<T>>? orderBy = null, string includeProperties = "");
+
+    // All repositories in one DI scope share the same DbContext,
+    // so a transaction started here covers every repository used in that operation.
+    Task BeginTransactionAsync();
+    Task CommitTransactionAsync();
+    Task RollbackTransactionAsync();
+
 }

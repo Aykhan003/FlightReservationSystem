@@ -7,6 +7,7 @@ using FlightReservationSystem.Business.Dtos.FlightPriceRuleDtos;
 using FlightReservationSystem.Business.Dtos.PassengerDtos;
 using FlightReservationSystem.Business.Dtos.ReservationDtos;
 using FlightReservationSystem.Business.Dtos.TicketDtos;
+using FlightReservationSystem.Business.Interfaces;
 using FlightReservationSystem.Business.Services;
 using FlightReservationSystem.DataAccess.Configurations;
 using FlightReservationSystem.DataAccess.Contexts;
@@ -20,14 +21,14 @@ namespace FlightReservationSystem.Presentation;
 
 public class Program
 {
-    private static AircraftService _aircraftService = null!;
-    private static AirportService _airportService = null!;
-    private static FlightService _flightService = null!;
-    private static PassengerService _passengerService = null!;
-    private static ReservationService _reservationService = null!;
-    private static TicketService _ticketService = null!;
-    private static FlightPriceRuleService _flightPriceRuleService = null!;
-    private static ReportService _reportService = null!;
+    private static IAircraftService _aircraftService = null!;
+    private static IAirportService _airportService = null!;
+    private static IFlightService _flightService = null!;
+    private static IPassengerService _passengerService = null!;
+    private static IReservationService _reservationService = null!;
+    private static ITicketService _ticketService = null!;
+    private static IFlightPriceRuleService _flightPriceRuleService = null!;
+    private static IReportService _reportService = null!;
 
     private static ServiceProvider _rootProvider = null!;
     private static IServiceScope? _currentScope;
@@ -47,14 +48,14 @@ public class Program
         {
             cfg.AddProfile<MapperProfile>();
         });
-        services.AddScoped<AircraftService>();
-        services.AddScoped<AirportService>();
-        services.AddScoped<FlightService>();
-        services.AddScoped<PassengerService>();
-        services.AddScoped<ReservationService>();
-        services.AddScoped<TicketService>();
-        services.AddScoped<FlightPriceRuleService>();
-        services.AddScoped<ReportService>();
+        services.AddScoped<IAircraftService, AircraftService>();
+        services.AddScoped<IAirportService, AirportService>();
+        services.AddScoped<IFlightService, FlightService>();
+        services.AddScoped<IPassengerService, PassengerService>();
+        services.AddScoped<IReservationService, ReservationService>();
+        services.AddScoped<ITicketService, TicketService>();
+        services.AddScoped<IFlightPriceRuleService, FlightPriceRuleService>();
+        services.AddScoped<IReportService, ReportService>();
 
         using var serviceProvider = services.BuildServiceProvider();
         _rootProvider = serviceProvider;
@@ -65,6 +66,7 @@ public class Program
         {
             Console.Clear();
             PrintHeader("FLIGHT RESERVATION SYSTEM");
+            await ExpireOverdueReservationsAsync();
 
             Console.WriteLine("1. Aircraft Management");
             Console.WriteLine("2. Airport Management");
@@ -126,6 +128,25 @@ public class Program
         _currentScope?.Dispose();
     }
 
+    // Pending reservations that were not confirmed in time (or whose flight has departed)
+    // are marked as Expired automatically and their seats are released.
+    private static async Task ExpireOverdueReservationsAsync()
+    {
+        try
+        {
+            BeginNewScope();
+            int expired = await _reservationService.ExpireOverdueReservationsAsync();
+            if (expired > 0)
+            {
+                Console.WriteLine($"{expired} overdue reservation(s) were marked as Expired.");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Could not update expired reservations: {ex.Message}");
+        }
+    }
+
     // Creates a fresh DI scope (and therefore a fresh DbContext) for each operation,
     // so a failed SaveChanges or stale tracked data cannot affect the next operation.
     private static void BeginNewScope()
@@ -135,14 +156,14 @@ public class Program
 
         var provider = _currentScope.ServiceProvider;
 
-        _aircraftService = provider.GetRequiredService<AircraftService>();
-        _airportService = provider.GetRequiredService<AirportService>();
-        _flightService = provider.GetRequiredService<FlightService>();
-        _passengerService = provider.GetRequiredService<PassengerService>();
-        _reservationService = provider.GetRequiredService<ReservationService>();
-        _ticketService = provider.GetRequiredService<TicketService>();
-        _flightPriceRuleService = provider.GetRequiredService<FlightPriceRuleService>();
-        _reportService = provider.GetRequiredService<ReportService>();
+        _aircraftService = provider.GetRequiredService<IAircraftService>();
+        _airportService = provider.GetRequiredService<IAirportService>();
+        _flightService = provider.GetRequiredService<IFlightService>();
+        _passengerService = provider.GetRequiredService<IPassengerService>();
+        _reservationService = provider.GetRequiredService<IReservationService>();
+        _ticketService = provider.GetRequiredService<ITicketService>();
+        _flightPriceRuleService = provider.GetRequiredService<IFlightPriceRuleService>();
+        _reportService = provider.GetRequiredService<IReportService>();
     }
 
     // =========================================================
@@ -165,6 +186,7 @@ public class Program
             Console.WriteLine("4. List All Aircraft");
             Console.WriteLine("5. Search Aircraft by ID");
             Console.WriteLine("6. List Aircraft by Status");
+            Console.WriteLine("7. List Flights of Aircraft");
             Console.WriteLine("0. Back");
 
             switch (ReadText("Choose an option: "))
@@ -234,6 +256,14 @@ public class Program
                         break;
                     }
 
+                case "7":
+                    {
+                        int id = ReadInt("Aircraft ID: ");
+                        var result = await _aircraftService.GetAircraftFlights(id);
+                        PrintList(result);
+                        break;
+                    }
+
                 case "0":
                     running = false;
                     break;
@@ -270,6 +300,7 @@ public class Program
             Console.WriteLine("6. Search Airport by Code");
             Console.WriteLine("7. Search Airports by City");
             Console.WriteLine("8. Search Airports by Country");
+            Console.WriteLine("9. Search Airport (name, code, city or country)");
             Console.WriteLine("0. Back");
 
             switch (ReadText("Choose an option: "))
@@ -352,6 +383,14 @@ public class Program
                         break;
                     }
 
+                case "9":
+                    {
+                        string term = ReadText("Search text: ");
+                        var result = await _airportService.SearchAirportsAsync(term);
+                        PrintObject(result);
+                        break;
+                    }
+
                 case "0":
                     running = false;
                     break;
@@ -391,6 +430,8 @@ public class Program
             Console.WriteLine("9. Search Available Flights by Date Range");
             Console.WriteLine("10. Search Flights by Route and Date");
             Console.WriteLine("11. Check Flight Seats");
+            Console.WriteLine("12. List Flights by Date Interval");
+            Console.WriteLine("13. List Flights (Paged)");
             Console.WriteLine("0. Back");
 
             switch (ReadText("Choose an option: "))
@@ -495,7 +536,7 @@ public class Program
                             DepartureDate = ReadDateTime("Departure date"),
                             MinPrice = ReadOptionalDecimal("Minimum price (Enter to skip): "),
                             MaxPrice = ReadOptionalDecimal("Maximum price (Enter to skip): "),
-                            classType = ReadEnum<ClassType>("Ticket class")
+                            ClassType = ReadEnum<ClassType>("Ticket class")
                         };
 
                         var result = await _flightService.SearchFlights(dto);
@@ -508,6 +549,25 @@ public class Program
                         int id = ReadInt("Flight ID: ");
                         var result = await _flightService.GetAvailableSeatsAsync(id);
                         PrintList(result);
+                        break;
+                    }
+
+                case "12":
+                    {
+                        DateTime start = ReadDateTime("Start date and time");
+                        DateTime end = ReadDateTime("End date and time");
+                        var result = await _flightService.GetFlightsByDateIntervalAsync(start, end);
+                        PrintList(result);
+                        break;
+                    }
+
+                case "13":
+                    {
+                        int pageNumber = ReadInt("Page number: ");
+                        int pageSize = ReadInt("Page size: ");
+                        var page = await _flightService.GetFlightsPagedAsync(pageNumber, pageSize);
+                        PrintList(page.Items);
+                        Console.WriteLine($"Page {page.PageNumber} of {page.TotalPages} (total flights: {page.TotalCount})");
                         break;
                     }
 
@@ -546,6 +606,8 @@ public class Program
             Console.WriteLine("5. Search Passenger by ID");
             Console.WriteLine("6. Search Passenger by Passport Number");
             Console.WriteLine("7. Search Passengers");
+            Console.WriteLine("8. List Passenger Reservations");
+            Console.WriteLine("9. List Passenger Tickets");
             Console.WriteLine("0. Back");
 
             switch (ReadText("Choose an option: "))
@@ -622,6 +684,22 @@ public class Program
                         break;
                     }
 
+                case "8":
+                    {
+                        int id = ReadInt("Passenger ID: ");
+                        var result = await _passengerService.GetPassengerReservationsAsync(id);
+                        PrintList(result);
+                        break;
+                    }
+
+                case "9":
+                    {
+                        int id = ReadInt("Passenger ID: ");
+                        var result = await _passengerService.GetPassengerTicketsAsync(id);
+                        PrintList(result);
+                        break;
+                    }
+
                 case "0":
                     running = false;
                     break;
@@ -661,6 +739,8 @@ public class Program
             Console.WriteLine("9. List Reservations by Passenger ID");
             Console.WriteLine("10. List Reservations by Flight ID");
             Console.WriteLine("11. List Reservations by Status");
+            Console.WriteLine("12. Expire Reservation");
+            Console.WriteLine("13. List Reservations by Date Interval");
             Console.WriteLine("0. Back");
 
             switch (ReadText("Choose an option: "))
@@ -727,7 +807,7 @@ public class Program
 
                         var dto = new CancelReservationDto
                         {
-                            CancelReason = ReadText("Cancellation reason: ")
+                            Reason = ReadText("Cancellation reason: ")
                         };
 
                         var result = await _reservationService.CancelReservationAsync(id, dto);
@@ -755,6 +835,23 @@ public class Program
                     {
                         var status = ReadEnum<ReservationStatus>("Reservation status");
                         var result = await _reservationService.GetReservationsByStatusAsync(status);
+                        PrintList(result);
+                        break;
+                    }
+
+                case "12":
+                    {
+                        int id = ReadInt("Reservation ID to expire: ");
+                        var result = await _reservationService.ExpireReservationAsync(id);
+                        PrintObject(result);
+                        break;
+                    }
+
+                case "13":
+                    {
+                        DateTime start = ReadDateTime("Start date and time");
+                        DateTime end = ReadDateTime("End date and time");
+                        var result = await _reservationService.GetReservationsByDateIntervalAsync(start, end);
                         PrintList(result);
                         break;
                     }
@@ -846,7 +943,7 @@ public class Program
 
                         var dto = new CancelTicketDto
                         {
-                            CancelReason = ReadText("Cancellation reason: ")
+                            Reason = ReadText("Cancellation reason: ")
                         };
 
                         var result = await _ticketService.CancelTicketAsync(id, dto);

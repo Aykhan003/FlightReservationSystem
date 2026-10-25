@@ -2,6 +2,6 @@
 
 public class CancelReservationDto
 {
-    public string? CancelReason { get; set; }
+    public string? Reason { get; set; }
 
 }

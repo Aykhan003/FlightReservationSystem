@@ -1,5 +1,6 @@
 ﻿using AutoMapper;
 using FlightReservationSystem.Business.Dtos.FlightDtos;
+using FlightReservationSystem.Business.Dtos.ForAllDtos;
 using FlightReservationSystem.Business.Interfaces;
 using FlightReservationSystem.DataAccess.Interfaces;
 using FlightReservationSystem.Entity.Enums;
@@ -24,6 +25,31 @@ public class FlightService : IFlightService
     private async Task<Flight> GetFlightWithDetailsAsync(int id)
     {
         return await _flightRepository.GetFirstOrDefaultAsync(f => f.Id == id, FlightIncludes);
+    }
+
+    public async Task<PagedResultDto<FlightResponseDto>> GetFlightsPagedAsync(int pageNumber, int pageSize)
+    {
+        if (pageNumber <= 0)
+        {
+            throw new ArgumentException("Page number must be positive.");
+        }
+        if (pageSize <= 0 || pageSize > 100)
+        {
+            throw new ArgumentException("Page size must be between 1 and 100.");
+        }
+        var (items, totalCount) = await _flightRepository.GetPagedAsync(
+            pageNumber,
+            pageSize,
+            orderBy: q => q.OrderBy(f => f.DepartureTime).ThenBy(f => f.Id),
+            includeProperties: FlightIncludes);
+
+        return new PagedResultDto<FlightResponseDto>
+        {
+            Items = _mapper.Map<List<FlightResponseDto>>(items),
+            PageNumber = pageNumber,
+            PageSize = pageSize,
+            TotalCount = totalCount
+        };
     }
 
     public async Task<List<FlightResponseDto>> GetAllFlightsAsync()
@@ -231,7 +257,7 @@ public class FlightService : IFlightService
         {
             throw new ArgumentException("Invalid flight ID.");
         }
-        var existingFlight = await _flightRepository.GetByIdAsync(id);
+        var existingFlight = await _flightRepository.GetFirstOrDefaultAsync(f => f.Id == id, "Reservations.Tickets");
         if (existingFlight == null)
         {
             throw new KeyNotFoundException($"Flight with ID {id} not found.");
@@ -248,9 +274,36 @@ public class FlightService : IFlightService
         {
             throw new InvalidOperationException("Flight is already cancelled.");
         }
+        var now = DateTime.Now;
         existingFlight.Status = FlightStatus.Cancelled;
-        await _flightRepository.UpdateAsync(existingFlight);
-        await _flightRepository.SaveChangesAsync();
+        existingFlight.UpdatedDate = now;
+
+        // A cancelled flight cancels its open reservations and their tickets.
+        foreach (var reservation in existingFlight.Reservations
+                     .Where(r => r.Status == ReservationStatus.Pending || r.Status == ReservationStatus.Confirmed))
+        {
+            reservation.Status = ReservationStatus.Cancelled;
+            reservation.CancelReason = "Flight cancelled";
+            reservation.UpdatedDate = now;
+
+            foreach (var ticket in reservation.Tickets.Where(t => t.Status == TicketStatus.Active))
+            {
+                ticket.Status = TicketStatus.Cancelled;
+                ticket.UpdatedDate = now;
+            }
+        }
+
+        await _flightRepository.BeginTransactionAsync();
+        try
+        {
+            await _flightRepository.SaveChangesAsync();
+            await _flightRepository.CommitTransactionAsync();
+        }
+        catch
+        {
+            await _flightRepository.RollbackTransactionAsync();
+            throw;
+        }
         return _mapper.Map<FlightResponseDto>(await GetFlightWithDetailsAsync(existingFlight.Id));
     }
     public async Task<FlightResponseDto> GetFlightByFlightNumberAsync(string flightNumber)
@@ -317,10 +370,16 @@ public class FlightService : IFlightService
             .ToList();
 
         var dto = _mapper.Map<AvailableFlightResponseDto>(flight);
-        dto.AvailableBusinessClassSeats = Math.Max(0,
-            flight.Aircraft.BusinessClassSeats - activeTickets.Count(t => t.ClassType == ClassType.Business));
-        dto.AvailableEconomyClassSeats = Math.Max(0,
-            flight.Aircraft.EconomyClassSeats - activeTickets.Count(t => t.ClassType == ClassType.Economy));
+
+        var businessRule = flight.FlightPriceRules.FirstOrDefault(p => p.ClassType == ClassType.Business);
+        var economyRule = flight.FlightPriceRules.FirstOrDefault(p => p.ClassType == ClassType.Economy);
+
+        dto.AvailableBusinessSeats = Math.Max(0,
+            GetClassCapacity(flight.Aircraft, ClassType.Business, businessRule)
+            - activeTickets.Count(t => t.ClassType == ClassType.Business));
+        dto.AvailableEconomySeats = Math.Max(0,
+            GetClassCapacity(flight.Aircraft, ClassType.Economy, economyRule)
+            - activeTickets.Count(t => t.ClassType == ClassType.Economy));
 
         var prices = flight.FlightPriceRules
             .Where(p => classType == null || p.ClassType == classType)
@@ -402,11 +461,11 @@ public class FlightService : IFlightService
             includeProperties: AvailabilityIncludes);
 
         var results = flights
-            .Where(f => f.FlightPriceRules.Any(p => p.ClassType == searchDto.classType))
-            .Select(f => BuildAvailableFlightDto(f, searchDto.classType))
-            .Where(d => searchDto.classType == ClassType.Business
-                ? d.AvailableBusinessClassSeats > 0
-                : d.AvailableEconomyClassSeats > 0)
+            .Where(f => f.FlightPriceRules.Any(p => p.ClassType == searchDto.ClassType))
+            .Select(f => BuildAvailableFlightDto(f, searchDto.ClassType))
+            .Where(d => searchDto.ClassType == ClassType.Business
+                ? d.AvailableBusinessSeats > 0
+                : d.AvailableEconomySeats > 0)
             .Where(d => !searchDto.MinPrice.HasValue || d.MinimumPrice >= searchDto.MinPrice.Value)
             .Where(d => !searchDto.MaxPrice.HasValue || d.MinimumPrice <= searchDto.MaxPrice.Value)
             .OrderBy(d => d.MinimumPrice)
@@ -415,8 +474,19 @@ public class FlightService : IFlightService
 
         if (results.Count == 0)
         {
-            throw new KeyNotFoundException($"No {searchDto.classType} flight found from {searchDto.DepartureAirportCode} to {searchDto.ArrivalAirportCode} on {departureDay.ToShortDateString()} matching the given criteria.");
+            throw new KeyNotFoundException($"No {searchDto.ClassType} flight found from {searchDto.DepartureAirportCode} to {searchDto.ArrivalAirportCode} on {departureDay.ToShortDateString()} matching the given criteria.");
         }
         return results;
+    }
+
+    // How many seats of a class can be sold on a flight: the aircraft's seats for that class,
+    // further limited by the price rule's AvailableSeatLimit.
+    private static int GetClassCapacity(Aircraft aircraft, ClassType classType, FlightPriceRule? rule)
+    {
+        int aircraftSeats = classType == ClassType.Business
+            ? aircraft.BusinessClassSeats
+            : aircraft.EconomyClassSeats;
+
+        return rule == null ? aircraftSeats : Math.Min(aircraftSeats, rule.AvailableSeatLimit);
     }
 }
