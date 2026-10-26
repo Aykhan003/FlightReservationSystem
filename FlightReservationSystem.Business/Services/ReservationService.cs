@@ -1,4 +1,9 @@
-﻿namespace FlightReservationSystem.Business.Services;
+﻿using FlightReservationSystem.Business.Exceptions;
+using FlightReservationSystem.Business.Exceptions.FlightExceptions;
+using FlightReservationSystem.Business.Exceptions.PassengerExceptions;
+using FlightReservationSystem.Business.Exceptions.ReservationExceptions;
+
+namespace FlightReservationSystem.Business.Services;
 
 public class ReservationService : IReservationService
 {
@@ -38,34 +43,42 @@ public class ReservationService : IReservationService
     {
         if (id <= 0)
         {
-            throw new ArgumentException("Invalid reservation ID.");
+            throw new InvalidReservationIdException("Invalid reservation ID.");
         }
         var existingReservation = await GetReservationWithDetailsAsync(id);
         if (existingReservation == null)
         {
-            throw new KeyNotFoundException($"Reservation with ID {id} not found.");
+            throw new NotFoundException($"Reservation with ID {id} not found.");
         }
         return _mapper.Map<ReservationResponseDto>(existingReservation);
     }
     public async Task<ReservationResponseDto> CreateReservationAsync(CreateReservationDto createReservationDto)
     {
         if (createReservationDto == null)
+        {
             throw new ArgumentNullException(nameof(createReservationDto));
+        }
         if (createReservationDto.PassengerId <= 0 || createReservationDto.FlightId <= 0)
-            throw new ArgumentException("Invalid passenger or flight ID.");
+        {
+            throw new InvalidIdException("Invalid passenger or flight ID.");
+        }
         var passenger = await _passengerRepository.GetByIdAsync(createReservationDto.PassengerId);
         var flight = await _flightRepository.GetFirstOrDefaultAsync(f => f.Id == createReservationDto.FlightId, "Aircraft");
         if (passenger == null)
-            throw new KeyNotFoundException("Passenger not found.");
+        {
+            throw new NotFoundException("Passenger not found.");
+        }
         if (flight == null)
-            throw new KeyNotFoundException("Flight not found.");
+        {
+            throw new NotFoundException("Flight not found.");
+        }
         if (flight.Status != FlightStatus.Scheduled)
         {
-            throw new InvalidOperationException("Reservations can only be created for scheduled flights.");
+            throw new CannotCreateReservationException("Reservations can only be created for scheduled flights.");
         }
         if (flight.DepartureTime <= DateTime.Now)
         {
-            throw new InvalidOperationException("Cannot create a reservation for a flight that has already departed.");
+            throw new CannotCreateReservationException("Cannot create a reservation for a flight that has already departed.");
         }
         if (createReservationDto.Tickets == null || createReservationDto.Tickets.Count == 0)
             throw new ArgumentException("At least one ticket is required.");
@@ -84,14 +97,16 @@ public class ReservationService : IReservationService
         foreach (var item in createReservationDto.Tickets)
         {
             if (string.IsNullOrWhiteSpace(item.SeatNumber))
-                throw new ArgumentException("Seat number cannot be empty.");
-
+            {
+                throw new CannotBeEmptyException("Seat number cannot be empty.");
+            }
             var seatNumber = item.SeatNumber.Trim().ToUpper();
 
             var rule = rules.FirstOrDefault(r => r.ClassType == item.ClassType);
             if (rule == null)
+            {
                 throw new InvalidOperationException($"No price rule found for {item.ClassType} class on this flight.");
-
+            }
             if (!IsSeatInClass(flight.Aircraft, seatNumber, item.ClassType))
             {
                 throw new InvalidOperationException($"Seat {seatNumber} does not belong to {item.ClassType} class.");
@@ -210,12 +225,12 @@ public class ReservationService : IReservationService
     {
         if (flightId <= 0)
         {
-            throw new ArgumentException("Invalid flight ID.");
+            throw new InvalidFlightIdException("Invalid flight ID.");
         }
         var reservations = await _genericRepository.GetAllFilteredAsync(r => r.FlightId == flightId, includeProperties: ReservationIncludes);
         if (reservations == null || reservations.Count == 0)
         {
-            throw new KeyNotFoundException($"No reservations found for flight with ID {flightId}.");
+            throw new NotFoundException($"No reservations found for flight with ID {flightId}.");
         }
         return _mapper.Map<List<ReservationSummaryDto>>(reservations);
     }
@@ -223,12 +238,12 @@ public class ReservationService : IReservationService
     {
         if (passengerId <= 0)
         {
-            throw new ArgumentException("Invalid passenger ID.");
+            throw new InvalidPassengerIdException("Invalid passenger ID.");
         }
         var reservations = await _genericRepository.GetAllFilteredAsync(r => r.PassengerId == passengerId, includeProperties: ReservationIncludes);
         if (reservations == null || reservations.Count == 0)
         {
-            throw new KeyNotFoundException($"No reservations found for passenger with ID {passengerId}.");
+            throw new NotFoundException($"No reservations found for passenger with ID {passengerId}.");
         }
         return _mapper.Map<List<ReservationSummaryDto>>(reservations);
     }
@@ -236,12 +251,12 @@ public class ReservationService : IReservationService
     {
         if (!Enum.IsDefined(typeof(ReservationStatus), status))
         {
-            throw new ArgumentException("Invalid reservation status.");
+            throw new InvalidReservationStatusException("Invalid reservation status.");
         }
         var reservations = await _genericRepository.GetAllFilteredAsync(r => r.Status == status, includeProperties: ReservationIncludes);
         if (reservations == null || reservations.Count == 0)
         {
-            throw new KeyNotFoundException($"No reservations found with status {status}.");
+            throw new NotFoundException($"No reservations found with status {status}.");
         }
         return _mapper.Map<List<ReservationSummaryDto>>(reservations);
     }
@@ -271,12 +286,12 @@ public class ReservationService : IReservationService
     {
         if (string.IsNullOrWhiteSpace(reservationCode))
         {
-            throw new ArgumentException("Reservation code cannot be empty.");
+            throw new CannotBeEmptyException("Reservation code cannot be empty.");
         }
         var reservation = await _genericRepository.GetFirstOrDefaultAsync(r => r.ReservationCode == reservationCode, ReservationIncludes);
         if (reservation == null)
         {
-            throw new KeyNotFoundException($"Reservation with code {reservationCode} not found.");
+            throw new NotFoundException($"Reservation with code {reservationCode} not found.");
         }
         return _mapper.Map<ReservationResponseDto>(reservation);
     }
@@ -284,32 +299,32 @@ public class ReservationService : IReservationService
     {
         if (cancelReservationDto == null || string.IsNullOrWhiteSpace(cancelReservationDto.Reason))
         {
-            throw new ArgumentException("Cancel reason cannot be empty.");
+            throw new CannotBeEmptyException("Cancel reason cannot be empty.");
         }
         var existingReservation = await GetReservationWithDetailsAsync(reservationId);
         if (existingReservation == null)
         {
-            throw new KeyNotFoundException($"Reservation with ID {reservationId} not found.");
+            throw new NotFoundException($"Reservation with ID {reservationId} not found.");
         }
         if (existingReservation.Status == ReservationStatus.Cancelled)
         {
-            throw new InvalidOperationException($"Reservation with ID {reservationId} is already cancelled.");
+            throw new InvalidReservationStatusException($"Reservation with ID {reservationId} is already cancelled.");
         }
         if (FlightStatus.Cancelled == (await _flightRepository.GetByIdAsync(existingReservation.FlightId)).Status)
         {
-            throw new InvalidOperationException($"Cannot cancel reservation with ID {reservationId} because the flight is cancelled.");
+            throw new CannotBeCancelException($"Cannot cancel reservation with ID {reservationId} because the flight is cancelled.");
         }
         if (FlightStatus.Completed == (await _flightRepository.GetByIdAsync(existingReservation.FlightId)).Status)
         {
-            throw new InvalidOperationException($"Cannot cancel reservation with ID {reservationId} because the flight is completed.");
+            throw new CannotBeCancelException($"Cannot cancel reservation with ID {reservationId} because the flight is completed.");
         }
         if (FlightStatus.Boarding == (await _flightRepository.GetByIdAsync(existingReservation.FlightId)).Status)
         {
-            throw new InvalidOperationException($"Cannot cancel reservation with ID {reservationId} because the flight is boarding.");
+            throw new CannotBeCancelException($"Cannot cancel reservation with ID {reservationId} because the flight is boarding.");
         }
         if (FlightStatus.Departed == (await _flightRepository.GetByIdAsync(existingReservation.FlightId)).Status)
         {
-            throw new InvalidOperationException($"Cannot cancel reservation with ID {reservationId} because the flight is departed.");
+            throw new CannotBeCancelException($"Cannot cancel reservation with ID {reservationId} because the flight is departed.");
         }
         existingReservation.Status = ReservationStatus.Cancelled;
         existingReservation.CancelReason = cancelReservationDto.Reason;
@@ -323,12 +338,12 @@ public class ReservationService : IReservationService
     {
         if (reservationId <= 0)
         {
-            throw new ArgumentException("Invalid reservation ID.");
+            throw new InvalidReservationIdException("Invalid reservation ID.");
         }
         var existingReservation = await GetReservationWithDetailsAsync(reservationId);
         if (existingReservation == null)
         {
-            throw new KeyNotFoundException($"Reservation with ID {reservationId} not found.");
+            throw new NotFoundException($"Reservation with ID {reservationId} not found.");
         }
         if (existingReservation.Status == ReservationStatus.Confirmed)
         {
@@ -336,15 +351,15 @@ public class ReservationService : IReservationService
         }
         if (FlightStatus.Cancelled == (await _flightRepository.GetByIdAsync(existingReservation.FlightId)).Status)
         {
-            throw new InvalidOperationException($"Cannot confirm reservation with ID {reservationId} because the flight is cancelled.");
+            throw new CannotConfirmException($"Cannot confirm reservation with ID {reservationId} because the flight is cancelled.");
         }
         if (FlightStatus.Completed == (await _flightRepository.GetByIdAsync(existingReservation.FlightId)).Status)
         {
-            throw new InvalidOperationException($"Cannot confirm reservation with ID {reservationId} because the flight is completed.");
+            throw new CannotConfirmException($"Cannot confirm reservation with ID {reservationId} because the flight is completed.");
         }
         if (existingReservation.Status == ReservationStatus.Cancelled || existingReservation.Status == ReservationStatus.Expired)
         {
-            throw new InvalidOperationException($"Reservation with ID {reservationId} is {existingReservation.Status} and cannot be confirmed.");
+            throw new CannotConfirmException($"Reservation with ID {reservationId} is {existingReservation.Status} and cannot be confirmed.");
         }
         existingReservation.Status = ReservationStatus.Confirmed;
         existingReservation.UpdatedDate = DateTime.Now;
@@ -356,12 +371,12 @@ public class ReservationService : IReservationService
     {
         if (reservationId <= 0)
         {
-            throw new ArgumentException("Invalid reservation ID.");
+            throw new InvalidReservationIdException("Invalid reservation ID.");
         }
         var existingReservation = await GetReservationWithDetailsAsync(reservationId);
         if (existingReservation == null)
         {
-            throw new KeyNotFoundException($"Reservation with ID {reservationId} not found.");
+            throw new NotFoundException($"Reservation with ID {reservationId} not found.");
         }
         if (existingReservation.Status == ReservationStatus.Expired)
         {
@@ -369,19 +384,19 @@ public class ReservationService : IReservationService
         }
         if (existingReservation.Status == ReservationStatus.Cancelled)
         {
-            throw new InvalidOperationException($"Reservation with ID {reservationId} is cancelled and cannot be expired.");
+            throw new CannotBeExpireException($"Reservation with ID {reservationId} is cancelled and cannot be expired.");
         }
         if (FlightStatus.Cancelled == (await _flightRepository.GetByIdAsync(existingReservation.FlightId)).Status)
         {
-            throw new InvalidOperationException($"Cannot expire reservation with ID {reservationId} because the flight is cancelled.");
+            throw new CannotBeExpireException($"Cannot expire reservation with ID {reservationId} because the flight is cancelled.");
         }
         if (FlightStatus.Completed == (await _flightRepository.GetByIdAsync(existingReservation.FlightId)).Status)
         {
-            throw new InvalidOperationException($"Cannot expire reservation with ID {reservationId} because the flight is completed.");
+            throw new CannotBeExpireException($"Cannot expire reservation with ID {reservationId} because the flight is completed.");
         }
         if (FlightStatus.Boarding == (await _flightRepository.GetByIdAsync(existingReservation.FlightId)).Status)
         {
-            throw new InvalidOperationException($"Cannot expire reservation with ID {reservationId} because the flight is boarding.");
+            throw new CannotBeExpireException($"Cannot expire reservation with ID {reservationId} because the flight is boarding.");
         }
         existingReservation.Status = ReservationStatus.Expired;
         existingReservation.UpdatedDate = DateTime.Now;

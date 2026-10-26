@@ -1,4 +1,8 @@
-﻿namespace FlightReservationSystem.Business.Services;
+﻿using FlightReservationSystem.Business.Exceptions;
+using FlightReservationSystem.Business.Exceptions.ReservationExceptions;
+using FlightReservationSystem.Business.Exceptions.TicketExceptions;
+
+namespace FlightReservationSystem.Business.Services;
 
 public class TicketService : ITicketService
 {
@@ -35,12 +39,12 @@ public class TicketService : ITicketService
     {
         if (id <= 0)
         {
-            throw new ArgumentException("Invalid ticket ID.");
+            throw new InvalidTicketIdException("Invalid ticket ID.");
         }
         var existingTicket = await GetTicketWithDetailsAsync(id);
         if (existingTicket == null)
         {
-            throw new KeyNotFoundException($"Ticket with ID {id} not found.");
+            throw new NotFoundException($"Ticket with ID {id} not found.");
         }
         return _mapper.Map<TicketResponseDto>(existingTicket);
     }
@@ -53,18 +57,18 @@ public class TicketService : ITicketService
         }
         if (bookTicketDto.ReservationId <= 0)
         {
-            throw new ArgumentException("Invalid reservation ID.");
+            throw new InvalidReservationIdException("Invalid reservation ID.");
         }
         if (string.IsNullOrWhiteSpace(bookTicketDto.SeatNumber))
         {
-            throw new ArgumentException("Seat number cannot be null or empty.");
+            throw new CannotBeEmptyException("Seat number cannot be null or empty.");
         }
         var seatNumber = bookTicketDto.SeatNumber.Trim().ToUpper();
 
         var reservation = await _reservationRepository.GetByIdAsync(bookTicketDto.ReservationId);
         if (reservation == null)
         {
-            throw new KeyNotFoundException($"Reservation with ID {bookTicketDto.ReservationId} not found.");
+            throw new NotFoundException($"Reservation with ID {bookTicketDto.ReservationId} not found.");
         }
         if (reservation.Status != ReservationStatus.Confirmed)
         {
@@ -73,12 +77,12 @@ public class TicketService : ITicketService
         var passenger = await _passengerRepository.GetByIdAsync(reservation.PassengerId);
         if (passenger == null)
         {
-            throw new KeyNotFoundException($"Passenger with ID {reservation.PassengerId} not found.");
+            throw new NotFoundException($"Passenger with ID {reservation.PassengerId} not found.");
         }
         var flight = await _flightRepository.GetFirstOrDefaultAsync(f => f.Id == reservation.FlightId, "Aircraft");
         if (flight == null)
         {
-            throw new KeyNotFoundException($"Flight with ID {reservation.FlightId} not found.");
+            throw new NotFoundException($"Flight with ID {reservation.FlightId} not found.");
         }
         if (flight.Status != FlightStatus.Scheduled)
         {
@@ -86,24 +90,22 @@ public class TicketService : ITicketService
         }
         if (flight.DepartureTime <= DateTime.Now)
         {
-            throw new InvalidOperationException(
-                "Cannot book ticket for a flight that has already departed.");
+            throw new InvalidOperationException("Cannot book ticket for a flight that has already departed.");
         }
 
         var activeTickets = await _genericRepository.FindAsync(t => t.FlightId == flight.Id && t.Status != TicketStatus.Cancelled);
         if (activeTickets.Any(t => t.SeatNumber == seatNumber))
         {
-            throw new InvalidOperationException($"Seat {seatNumber} is already booked for this flight.");
+            throw new AlreadyBookedException($"Seat {seatNumber} is already booked for this flight.");
         }
         if (!IsSeatInClass(flight.Aircraft, seatNumber, bookTicketDto.ClassType))
         {
-            throw new InvalidOperationException(
-                "The selected seat does not belong to the chosen ticket class.");
+            throw new InvalidOperationException("The selected seat does not belong to the chosen ticket class.");
         }
         var ticketPriceRule = (await _flightPriceRuleRepository.FindAsync(r => r.FlightId == flight.Id && r.ClassType == bookTicketDto.ClassType)).FirstOrDefault();
         if (ticketPriceRule == null)
         {
-            throw new InvalidOperationException($"No price rule found for flight ID {flight.Id} and class type {bookTicketDto.ClassType}.");
+            throw new NotFoundException($"No price rule found for flight ID {flight.Id} and class type {bookTicketDto.ClassType}.");
         }
         int capacity = GetClassCapacity(flight.Aircraft, bookTicketDto.ClassType, ticketPriceRule);
         if (activeTickets.Count(t => t.ClassType == bookTicketDto.ClassType) >= capacity)
@@ -141,12 +143,12 @@ public class TicketService : ITicketService
     {
         if (ticketId <= 0)
         {
-            throw new ArgumentException("Invalid ticket ID.");
+            throw new InvalidTicketIdException("Invalid ticket ID.");
         }
         var existingTicket = await GetTicketWithDetailsAsync(ticketId);
         if (existingTicket == null)
         {
-            throw new KeyNotFoundException($"Ticket with ID {ticketId} not found.");
+            throw new NotFoundException($"Ticket with ID {ticketId} not found.");
         }
         if (existingTicket.Status == TicketStatus.Cancelled)
         {
@@ -186,7 +188,7 @@ public class TicketService : ITicketService
         var reservation = await _reservationRepository.GetByIdAsync(reservationId);
         if (reservation == null)
         {
-            throw new KeyNotFoundException($"Reservation with ID {reservationId} not found.");
+            throw new NotFoundException($"Reservation with ID {reservationId} not found.");
         }
         if (reservation.Status != ReservationStatus.Confirmed)
         {
@@ -203,7 +205,7 @@ public class TicketService : ITicketService
         var flight = await _flightRepository.GetByIdAsync(flightId);
         if (flight == null)
         {
-            throw new KeyNotFoundException($"Flight with ID {flightId} not found.");
+            throw new NotFoundException($"Flight with ID {flightId} not found.");
         }
         if (flight.DepartureTime <= DateTime.Now)
         {
@@ -212,7 +214,7 @@ public class TicketService : ITicketService
         var tickets = await _genericRepository.GetAllFilteredAsync(t => t.FlightId == flightId, includeProperties: TicketIncludes);
         if (tickets == null || tickets.Count == 0)
         {
-            throw new InvalidOperationException($"No tickets found for flight with ID {flightId}.");
+            throw new NotFoundException($"No tickets found for flight with ID {flightId}.");
         }
         return _mapper.Map<List<TicketResponseDto>>(tickets);
     }
@@ -220,12 +222,12 @@ public class TicketService : ITicketService
     {
         if (!Enum.IsDefined(typeof(TicketStatus), status))
         {
-            throw new ArgumentException($"Invalid ticket status: {status}");
+            throw new InvalidTicketStatusException($"Invalid ticket status: {status}");
         }
         var tickets = await _genericRepository.GetAllFilteredAsync(t => t.Status == status, includeProperties: TicketIncludes);
         if (tickets.Count == 0)
         {
-            throw new InvalidOperationException($"No tickets found with status {status}.");
+            throw new NotFoundException($"No tickets found with status {status}.");
         }
         
         return _mapper.Map<List<TicketResponseDto>>(tickets);
@@ -240,14 +242,14 @@ public class TicketService : ITicketService
 
         if (string.IsNullOrWhiteSpace(seatNumber))
         {
-            throw new ArgumentException("Seat number cannot be empty.");
+            throw new CannotBeEmptyException("Seat number cannot be empty.");
         }
 
         var reservation = await _reservationRepository.GetByIdAsync(reservationId);
 
         if (reservation == null)
         {
-            throw new KeyNotFoundException($"Reservation with ID {reservationId} not found.");
+            throw new NotFoundException($"Reservation with ID {reservationId} not found.");
         }
 
         if (reservation.Status != ReservationStatus.Confirmed)
@@ -259,7 +261,7 @@ public class TicketService : ITicketService
 
         if (flight == null)
         {
-            throw new KeyNotFoundException($"Flight with ID {reservation.FlightId} not found.");
+            throw new NotFoundException($"Flight with ID {reservation.FlightId} not found.");
         }
         if (flight.Status != FlightStatus.Scheduled)
         {

@@ -1,4 +1,7 @@
-﻿namespace FlightReservationSystem.Business.Services;
+﻿using FlightReservationSystem.Business.Exceptions;
+using FlightReservationSystem.Business.Exceptions.PassengerExceptions;
+
+namespace FlightReservationSystem.Business.Services;
 
 public class PassengerService : IPassengerService
 {
@@ -24,12 +27,12 @@ public class PassengerService : IPassengerService
     {
         if (id <= 0)
         {
-            throw new ArgumentException("Invalid passenger ID.");
+            throw new InvalidPassengerIdException("Invalid passenger ID.");
         }
         var existingPassenger = await _genericRepository.GetByIdAsync(id);
         if (existingPassenger == null)
         {
-            throw new KeyNotFoundException($"Passenger with ID {id} not found.");
+            throw new NotFoundException($"Passenger with ID {id} not found.");
         }
         return _mapper.Map<PassengerResponseDto>(existingPassenger);
     }
@@ -42,11 +45,11 @@ public class PassengerService : IPassengerService
         }
         if (string.IsNullOrWhiteSpace(createPassengerDto.FullName) || string.IsNullOrWhiteSpace(createPassengerDto.PassportNumber) || string.IsNullOrWhiteSpace(createPassengerDto.Email))
         {
-            throw new ArgumentException("Passenger full name, passport number, and email cannot be empty.");
+            throw new CannotBeEmptyException("Passenger full name, passport number, and email cannot be empty.");
         }
         if (!createPassengerDto.Email.Contains("@"))
         {
-            throw new ArgumentException("Passenger email must be a valid email address.");
+            throw new MustBeAValidEmailAdressException("Passenger email must be a valid email address.");
         }
         if (createPassengerDto.DateOfBirth >= DateTime.Now)
         {
@@ -54,11 +57,11 @@ public class PassengerService : IPassengerService
         }
         if (await _genericRepository.AnyAsync(p => p.PassportNumber == createPassengerDto.PassportNumber))
         {
-            throw new InvalidOperationException($"Passenger with passport number {createPassengerDto.PassportNumber} already exists.");
+            throw new AlreadyExistsException($"Passenger with passport number {createPassengerDto.PassportNumber} already exists.");
         }
         if (await _genericRepository.AnyAsync(p => p.Email == createPassengerDto.Email))
         {
-            throw new InvalidOperationException($"Passenger with email {createPassengerDto.Email} already exists.");
+            throw new AlreadyExistsException($"Passenger with email {createPassengerDto.Email} already exists.");
         }
         var passenger = _mapper.Map<Passenger>(createPassengerDto);
         await _genericRepository.AddAsync(passenger);
@@ -73,32 +76,32 @@ public class PassengerService : IPassengerService
         }
         if (id <= 0)
         {
-            throw new ArgumentException("Invalid passenger ID.");
+            throw new InvalidPassengerIdException("Invalid passenger ID.");
         }
         var existingPassenger = await _genericRepository.GetByIdAsync(id);
         if (existingPassenger == null)
         {
-            throw new KeyNotFoundException($"Passenger with ID {id} not found.");
+            throw new NotFoundException($"Passenger with ID {id} not found.");
         }
         if (string.IsNullOrWhiteSpace(updatePassengerDto.FullName) || string.IsNullOrWhiteSpace(updatePassengerDto.Email))
         {
-            throw new ArgumentException("Passenger full name and email cannot be empty.");
+            throw new CannotBeEmptyException("Passenger full name and email cannot be empty.");
         }
         if (!updatePassengerDto.Email.Contains("@"))
         {
-            throw new ArgumentException("Passenger email must be a valid email address.");
+            throw new MustBeAValidEmailAdressException("Passenger email must be a valid email address.");
         }
         if (updatePassengerDto.Email != existingPassenger.Email)
         {
             var passengerWithSameEmail = (await _genericRepository.FindAsync(p => p.Email == updatePassengerDto.Email && p.Id != id)).FirstOrDefault();
             if (passengerWithSameEmail != null)
             {
-                throw new InvalidOperationException($"Passenger with email {updatePassengerDto.Email} already exists.");
+                throw new AlreadyExistsException($"Passenger with email {updatePassengerDto.Email} already exists.");
             }
         }
         if (updatePassengerDto.DateOfBirth != existingPassenger.DateOfBirth)
         {
-            throw new InvalidOperationException("Passenger date of birth cannot be changed.");
+            throw new CannotBeChangedException("Passenger date of birth cannot be changed.");
         }
         _mapper.Map(updatePassengerDto, existingPassenger);
         await _genericRepository.UpdateAsync(existingPassenger);
@@ -110,7 +113,7 @@ public class PassengerService : IPassengerService
         var existingPassenger = await _genericRepository.GetByIdAsync(id);
         if (existingPassenger == null)
         {
-            throw new KeyNotFoundException($"Passenger with ID {id} not found.");
+            throw new NotFoundException($"Passenger with ID {id} not found.");
         }
         await _genericRepository.DeleteAsync(existingPassenger);
         await _genericRepository.SaveChangesAsync();
@@ -120,12 +123,12 @@ public class PassengerService : IPassengerService
     {
         if (string.IsNullOrWhiteSpace(passportNumber))
         {
-            throw new ArgumentException("Passport number cannot be empty.");
+            throw new CannotBeEmptyException("Passport number cannot be empty.");
         }
         var passenger = await _genericRepository.FirstOrDefaultAsync(p => p.PassportNumber == passportNumber);
         if (passenger == null)
         {
-            throw new KeyNotFoundException($"Passenger with passport number {passportNumber} not found.");
+            throw new NotFoundException($"Passenger with passport number {passportNumber} not found.");
         }
         return _mapper.Map<PassengerResponseDto>(passenger);
     }
@@ -134,17 +137,17 @@ public class PassengerService : IPassengerService
     {
         if (passengerId <= 0)
         {
-            throw new ArgumentException("Invalid passenger ID.");
+            throw new InvalidPassengerIdException("Invalid passenger ID.");
         }
         var passenger = await _genericRepository.GetByIdAsync(passengerId);
         if (passenger == null)
         {
-            throw new KeyNotFoundException($"Passenger with ID {passengerId} not found.");
+            throw new NotFoundException($"Passenger with ID {passengerId} not found.");
         }
         var reservations = await _reservationRepository.GetAllFilteredAsync(r => r.PassengerId == passengerId, includeProperties : "Passenger,Flight,Tickets");
         if (reservations == null || reservations.Count == 0)
         {
-            throw new KeyNotFoundException($"No reservations found for passenger with ID {passengerId}.");
+            throw new NotFoundException($"No reservations found for passenger with ID {passengerId}.");
         }
         return _mapper.Map<List<ReservationResponseDto>>(reservations);
     }
@@ -153,19 +156,19 @@ public class PassengerService : IPassengerService
     {
         if (passengerId <= 0)
         {
-            throw new ArgumentException("Invalid passenger ID.");
+            throw new InvalidPassengerIdException("Invalid passenger ID.");
         }
         var passenger = await _genericRepository.GetByIdAsync(passengerId);
         if (passenger == null)
         {
-            throw new KeyNotFoundException($"Passenger with ID {passengerId} not found.");
+            throw new NotFoundException($"Passenger with ID {passengerId} not found.");
         }
         var reservations = await _reservationRepository.GetAllFilteredAsync(r => r.PassengerId == passengerId);
         var reservationIds = reservations.Select(r => r.Id).ToList();
         var tickets = await _ticketRepository.GetAllFilteredAsync(t => reservationIds.Contains(t.ReservationId), includeProperties: "Reservation.Flight");
         if (tickets.Count == 0)
         {
-            throw new KeyNotFoundException($"No tickets found for passenger with ID {passengerId}.");
+            throw new NotFoundException($"No tickets found for passenger with ID {passengerId}.");
         }
         return _mapper.Map<List<TicketResponseDto>>(tickets);
     }
@@ -174,7 +177,7 @@ public class PassengerService : IPassengerService
     {
         if (string.IsNullOrWhiteSpace(searchTerm))
         {
-            throw new ArgumentException("Search term cannot be empty.");
+            throw new CannotBeEmptyException("Search term cannot be empty.");
         }
         var passengers = await _genericRepository.GetAllFilteredAsync(p =>
             p.FullName.Contains(searchTerm) ||
@@ -182,7 +185,7 @@ public class PassengerService : IPassengerService
             p.Email.Contains(searchTerm));
         if (passengers.Count == 0)
         {
-            throw new KeyNotFoundException($"No passengers found matching the search term '{searchTerm}'.");
+            throw new NotFoundException($"No passengers found matching the search term '{searchTerm}'.");
         }
         return _mapper.Map<List<PassengerResponseDto>>(passengers);
     }

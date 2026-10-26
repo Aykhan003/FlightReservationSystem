@@ -1,4 +1,8 @@
-﻿namespace FlightReservationSystem.Business.Services;
+﻿using FlightReservationSystem.Business.Exceptions;
+using FlightReservationSystem.Business.Exceptions.FlightExceptions;
+using FlightReservationSystem.Business.Exceptions.ReportServiceExceptions;
+
+namespace FlightReservationSystem.Business.Services;
 
 public class ReportService : IReportService
 {
@@ -17,31 +21,31 @@ public class ReportService : IReportService
     public async Task<decimal> CalculateTicketPriceAsync( int flightId,ClassType classType)
     {
         if (flightId <= 0)
-            throw new ArgumentException("Invalid flight ID.");
+            throw new InvalidFlightIdException("Invalid flight ID.");
 
         var priceRule = await _flightPriceRuleRepository.FirstOrDefaultAsync(
             x => x.FlightId == flightId && x.ClassType == classType);
 
         if (priceRule == null)
-            throw new KeyNotFoundException("Flight price rule not found.");
+            throw new NotFoundException("Flight price rule not found.");
 
         return priceRule.BasePrice;
     }
     public async Task<decimal> ApplyDiscountAsync(int flightId, ClassType classType)
     {
         if (flightId <= 0)
-            throw new ArgumentException("Invalid flight ID.");
+            throw new InvalidFlightIdException("Invalid flight ID.");
 
         var priceRule = await _flightPriceRuleRepository.FirstOrDefaultAsync(
             x => x.FlightId == flightId && x.ClassType == classType);
 
         if (priceRule == null)
-            throw new KeyNotFoundException("Flight price rule not found.");
+            throw new NotFoundException("Flight price rule not found.");
 
         if (priceRule.DiscountPercentage < 0 ||
             priceRule.DiscountPercentage > 100)
         {
-            throw new ArgumentException("Invalid discount percentage.");
+            throw new InvalidDiscountPercentage("Invalid discount percentage.");
         }
 
         return priceRule.BasePrice *
@@ -51,13 +55,13 @@ public class ReportService : IReportService
     {
         if (flightId <= 0)
         {
-            throw new ArgumentException("Invalid flight ID.");
+            throw new InvalidFlightIdException("Invalid flight ID.");
         }
         var flight = await _flightRepository.GetFirstOrDefaultAsync(f => f.Id == flightId, "Aircraft");
 
         if (flight == null)
         {
-            throw new KeyNotFoundException($"Flight with ID {flightId} not found.");
+            throw new NotFoundException($"Flight with ID {flightId} not found.");
         }
         var priceRules = await _flightPriceRuleRepository.FindAsync( x => x.FlightId == flightId);
         // Every non-cancelled ticket (pending or confirmed reservation) occupies a seat.
@@ -80,12 +84,12 @@ public class ReportService : IReportService
     {
         if (flightId <= 0)
         {
-            throw new ArgumentException("Invalid flight ID.");
+            throw new InvalidFlightIdException("Invalid flight ID.");
         }
         var flight = await _flightRepository.GetByIdAsync(flightId);
         if (flight == null)
         {
-            throw new KeyNotFoundException($"Flight with ID {flightId} not found.");
+            throw new NotFoundException($"Flight with ID {flightId} not found.");
         }
         var tickets = await _ticketRepository.FindAsync(SoldTicketFilter(flightId));
 
@@ -101,12 +105,12 @@ public class ReportService : IReportService
     {
         if (flightId <= 0)
         {
-            throw new ArgumentException("Invalid flight ID.");
+            throw new InvalidFlightIdException("Invalid flight ID.");
         }
         var flight = await _flightRepository.GetByIdAsync(flightId);
         if (flight == null)
         {
-            throw new KeyNotFoundException( $"Flight with ID {flightId} not found.");
+            throw new NotFoundException( $"Flight with ID {flightId} not found.");
         }
         var tickets = await _ticketRepository.FindAsync(SoldTicketFilter(flightId));
         return tickets.Count;
