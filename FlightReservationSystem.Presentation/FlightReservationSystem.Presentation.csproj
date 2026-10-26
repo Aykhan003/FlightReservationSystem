@@ -20,4 +20,14 @@
     <ProjectReference Include="..\FlightReservationSystem.Business\FlightReservationSystem.Business.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Menu\AircraftMenu\" />
+    <Folder Include="Menu\AirportMenu\" />
+    <Folder Include="Menu\FlightMenu\" />
+    <Folder Include="Menu\FlightPriceRule\" />
+    <Folder Include="Menu\ReportsMenu\" />
+    <Folder Include="Menu\TicketMenu\" />
+    <Folder Include="Menu\ReservationMenu\" />
+  </ItemGroup>
+
 </Project>

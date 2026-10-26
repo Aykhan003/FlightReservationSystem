@@ -1,4 +1,7 @@
-﻿namespace FlightReservationSystem.Business.Services;
+﻿using FlightReservationSystem.Business.Exceptions;
+using FlightReservationSystem.Business.Exceptions.AirportExceptions;
+
+namespace FlightReservationSystem.Business.Services;
 
 public class AirportService : IAirportService
 {
@@ -20,12 +23,12 @@ public class AirportService : IAirportService
     {
         if (id <= 0)
         {
-            throw new ArgumentException("Invalid airport ID.");
+            throw new InvalidAirportIdException("Invalid airport ID.");
         }
         var existingAirport = await _genericRepository.GetByIdAsync(id);
         if (existingAirport == null)
         {
-            throw new KeyNotFoundException($"Airport with ID {id} not found.");
+            throw new NotFoundException($"Airport with ID {id} not found.");
         }
         return _mapper.Map<AirportResponseDto>(existingAirport);
     }
@@ -38,7 +41,7 @@ public class AirportService : IAirportService
         }
         if (string.IsNullOrWhiteSpace(createAirportDto.Name) || string.IsNullOrWhiteSpace(createAirportDto.Code) || string.IsNullOrWhiteSpace(createAirportDto.City) || string.IsNullOrWhiteSpace(createAirportDto.Country))
         {
-            throw new ArgumentException("Airport name, code, city, and country cannot be empty.");
+            throw new CannotBeEmptyException("Airport name, code, city, and country cannot be empty.");
         }
         if (createAirportDto.Code.Length != 3)
         {
@@ -46,7 +49,7 @@ public class AirportService : IAirportService
         }
         if (await _genericRepository.AnyAsync(a => a.Code == createAirportDto.Code))
         {
-            throw new InvalidOperationException($"Airport with code {createAirportDto.Code} already exists.");
+            throw new AlreadyExistsException($"Airport with code {createAirportDto.Code} already exists.");
         }
         var airport = _mapper.Map<Airport>(createAirportDto);
         await _genericRepository.AddAsync(airport);
@@ -62,16 +65,16 @@ public class AirportService : IAirportService
         }
         if (id <= 0)
         {
-            throw new ArgumentException("Invalid airport ID.");
+            throw new InvalidAirportIdException("Invalid airport ID.");
         }
         var existingAirport = await _genericRepository.GetByIdAsync(id);
         if (existingAirport == null)
         {
-            throw new KeyNotFoundException($"Airport with ID {id} not found.");
+            throw new NotFoundException($"Airport with ID {id} not found.");
         }
         if (string.IsNullOrWhiteSpace(updateAirportDto.Name) || string.IsNullOrWhiteSpace(updateAirportDto.City) || string.IsNullOrWhiteSpace(updateAirportDto.Country))
         {
-            throw new ArgumentException("Airport name, city, and country cannot be empty.");
+            throw new CannotBeEmptyException("Airport name, city, and country cannot be empty.");
         }
         _mapper.Map(updateAirportDto, existingAirport);
         await _genericRepository.UpdateAsync(existingAirport);
@@ -83,12 +86,12 @@ public class AirportService : IAirportService
     {
         if (id <= 0)
         {
-            throw new ArgumentException("Invalid airport ID.");
+            throw new InvalidAirportIdException("Invalid airport ID.");
         }
         var existingAirport = await _genericRepository.GetByIdAsync(id);
         if (existingAirport == null)
         {
-            throw new KeyNotFoundException($"Airport with ID {id} not found.");
+            throw new NotFoundException($"Airport with ID {id} not found.");
         }
         await _genericRepository.DeleteAsync(existingAirport);
         await _genericRepository.SaveChangesAsync();
@@ -98,7 +101,7 @@ public class AirportService : IAirportService
     {
         if (id <= 0)
         {
-            throw new ArgumentException("Invalid airport ID.");
+            throw new InvalidAirportIdException("Invalid airport ID.");
         }
         return await _genericRepository.ExistsAsync(id);
     }
@@ -107,7 +110,7 @@ public class AirportService : IAirportService
     {
         if (string.IsNullOrWhiteSpace(country))
         {
-            throw new ArgumentException("Country cannot be empty.");
+            throw new CannotBeEmptyException("Country cannot be empty.");
         }
         var airports = await _genericRepository.GetAllFilteredAsync(a => a.Country == country);
         return _mapper.Map<List<AirportResponseDto>>(airports);
@@ -117,7 +120,7 @@ public class AirportService : IAirportService
     {
         if (string.IsNullOrWhiteSpace(city))
         {
-            throw new ArgumentException("City cannot be empty.");
+            throw new CannotBeEmptyException("City cannot be empty.");
         }
         var airports = await _genericRepository.GetAllFilteredAsync(a => a.City == city);
         return _mapper.Map<List<AirportResponseDto>>(airports);
@@ -127,7 +130,7 @@ public class AirportService : IAirportService
     {
         if (string.IsNullOrWhiteSpace(code))
         {
-            throw new ArgumentException("Code cannot be empty.");
+            throw new CannotBeEmptyException("Code cannot be empty.");
         }
         var airports = await _genericRepository.GetAllFilteredAsync(a => a.Code == code);
         return _mapper.Map<List<AirportResponseDto>>(airports);
@@ -136,7 +139,7 @@ public class AirportService : IAirportService
     {
         if (string.IsNullOrWhiteSpace(searchTerm))
         {
-            throw new ArgumentException("Search term cannot be empty.");
+            throw new CannotBeEmptyException("Search term cannot be empty.");
         }
         var airport = await _genericRepository.GetFirstOrDefaultAsync(a =>
             a.Name.Contains(searchTerm) ||
@@ -145,11 +148,11 @@ public class AirportService : IAirportService
             a.Country.Contains(searchTerm));
         if (airport == null)
         {
-            throw new KeyNotFoundException($"No airport found matching the search term '{searchTerm}'.");
+            throw new NotFoundException($"No airport found matching the search term '{searchTerm}'.");
         }
         if (string.IsNullOrWhiteSpace(searchTerm))
         {
-            throw new ArgumentException("Search term cannot be empty.");
+            throw new CannotBeEmptyException("Search term cannot be empty.");
         }
         return _mapper.Map<AirportResponseDto>(airport);
     }
