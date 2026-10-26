@@ -120,7 +120,7 @@ public class ReportService : IReportService
     }
 
     // A ticket counts as sold (and as revenue) only if it is not cancelled
-    // and its reservation is confirmed (pending, cancelled and expired reservations are excluded).
+    // and its reservation is confirmed (pending, cancelled and expired reservations are excluded). //ai help
     private static Expression<Func<Ticket, bool>> SoldTicketFilter(int flightId)
     {
         return x => x.FlightId == flightId &&

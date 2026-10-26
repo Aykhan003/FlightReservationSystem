@@ -40,9 +40,9 @@ public class AirportService : IAirportService
         {
             throw new ArgumentException("Airport name, code, city, and country cannot be empty.");
         }
-        if (createAirportDto.Code.Length != 5)
+        if (createAirportDto.Code.Length != 3)
         {
-            throw new ArgumentException("Airport code must be exactly 5 characters long.");
+            throw new ArgumentException("Airport code must be exactly 3 characters long.");
         }
         if (await _genericRepository.AnyAsync(a => a.Code == createAirportDto.Code))
         {

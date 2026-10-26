@@ -270,7 +270,7 @@ public class FlightService : IFlightService
         existingFlight.Status = FlightStatus.Cancelled;
         existingFlight.UpdatedDate = now;
 
-        // A cancelled flight cancels its open reservations and their tickets.
+        // A cancelled flight cancels its open reservations and their tickets. //ai komek aldigim hisse
         foreach (var reservation in existingFlight.Reservations
                      .Where(r => r.Status == ReservationStatus.Pending || r.Status == ReservationStatus.Confirmed))
         {
@@ -351,7 +351,7 @@ public class FlightService : IFlightService
     }
     private const string AvailabilityIncludes = "DepartureAirport,ArrivalAirport,Aircraft,Reservations.Tickets,FlightPriceRules";
 
-    // Builds the availability DTO from a flight loaded with AvailabilityIncludes.
+    // Builds the availability DTO from a flight loaded with AvailabilityIncludes. //ai help
     private AvailableFlightResponseDto BuildAvailableFlightDto(Flight flight, ClassType? classType = null)
     {
         var activeTickets = flight.Reservations
@@ -473,7 +473,7 @@ public class FlightService : IFlightService
 
     // How many seats of a class can be sold on a flight: the aircraft's seats for that class,
     // further limited by the price rule's AvailableSeatLimit.
-    private static int GetClassCapacity(Aircraft aircraft, ClassType classType, FlightPriceRule? rule)
+    private static int GetClassCapacity(Aircraft aircraft, ClassType classType, FlightPriceRule? rule) //ai help
     {
         int aircraftSeats = classType == ClassType.Business
             ? aircraft.BusinessClassSeats

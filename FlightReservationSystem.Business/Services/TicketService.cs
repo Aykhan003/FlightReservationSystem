@@ -157,7 +157,6 @@ public class TicketService : ITicketService
             throw new InvalidOperationException($"Ticket with ID {ticketId} has already been used and cannot be cancelled.");
         }
 
-        // The seat becomes available again because the unique seat index ignores cancelled tickets.
         existingTicket.Status = TicketStatus.Cancelled;
         existingTicket.UpdatedDate = DateTime.Now;
 
