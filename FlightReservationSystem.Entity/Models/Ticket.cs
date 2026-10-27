@@ -4,7 +4,6 @@ public class Ticket : AuditEntity
 {
     public int ReservationId { get; set; }
     public Reservation Reservation { get; set; } = null!;
-    // Stored on the ticket so the database can enforce one active ticket per seat per flight.
     public int FlightId { get; set; }
     public Flight Flight { get; set; } = null!;
     public string SeatNumber { get; set; } = null!;
